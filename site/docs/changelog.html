@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@3e9d29ad0f8c">
+<meta name="dos-source" content="CHANGELOG.md@42344960476b">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -381,10 +381,10 @@ styles (SITE-11).</li>
 open-pr does. In someone else's repository each names the commands it would run and waits for your yes; your own
 project gets no new question (SEC-42).</li>
 <li>In a repository that is not trusted, open-pr, pr-cycle, fix-pr, code-review, bug-triage and parallel-lanes run
-<code>lanes.py programs</code> and wait for your yes before a git command can start what it names: the program keys of its git
-config it knows (hooks, filters, merge and diff drivers, fsmonitor, signing, ssh, credential helpers and more), every
-include and every nested repository. The list is best-effort. A lane also starts with <code>core.fsmonitor</code> off, and
-parallel-lanes' script, session-retro's state check and docs-sync's moved-reference probe no longer let git fetch
+<code>lanes.py programs</code> and wait for your yes before a git command can start what it names: every key of its git config
+that is not on a short list of keys that start nothing, every executable hook file and every nested repository,
+submodule git directories included. Git runs there with hook files off unless your yes named the hooks. A lane also
+starts with <code>core.fsmonitor</code> off, and parallel-lanes' script, session-retro's state check and docs-sync's moved-reference probe no longer let git fetch
 lazily in a partial clone (SEC-38).</li>
 <li>parallel-lanes: in a repository you do not trust, a lane starts and resumes without the project's settings, hooks and
 MCP servers. <code>lanes.json</code> has a new <code>trusted</code> key; a file without it counts as not trusted (SEC-37).</li>

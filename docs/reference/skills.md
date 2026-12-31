@@ -578,7 +578,7 @@ git-ignored plans and backlog in the main checkout.
 
 [Source](../../plugin/skills/bug-triage/SKILL.md). Before the first git command or repro it decides whether the
 repository is trusted ([the shared rule](../../plugin/skills/open-pr/references/repository-trust.md)); in one that is
-not, the repro commands wait for your yes. Severity first, for a live P0/P1 an immediate reversible
+not, the repro commands, the git hooks its git commands run and what its git config names wait for your yes. Severity first, for a live P0/P1 an immediate reversible
 mitigation proposal, then the stack trace,
 reproduction, affected users, frequency and first-known time (during a live P0 with a readable stack trace, the logs
 and the trace are read at once, and every hypothesis stays unconfirmed until the repro exists). Before any hypothesis, one repro
@@ -655,12 +655,13 @@ backlog items, and backlog bullets that link a plan, go to implement-backlog. Be
 lockfile belong to no lane), a budget in USD you name for each lane (there is no default), and a
 git-ignored run directory and `.worktrees/`. Before the first worktree the skill decides trust (your own project gets no
 new question) and keeps it on the `Trust:` line of its state section; a missing line, or one in a state file git tracks,
-counts as not trusted. In a repository that is not trusted it first runs `lanes.py programs`, which names the programs
-it finds in the repository's own git config (hook, filter, merge and diff driver, fsmonitor, gpg, ssh, pager, editor,
-credential and remote helper, trailer command, `!` alias, `ext::` url, `protocol.*.allow`), every `include.path` and
-`includeIf.*.path`, whose file may apply only in a lane's worktree, and each nested repository (a gitlink directory with
-its own `.git`); the list is best-effort. It stops for your yes when there is one, asking again at status, resume,
-integrate and clean for one you have not approved in that session. In any repository it shows a missing check script and
+counts as not trusted. In a repository that is not trusted it first runs `lanes.py programs`, which names every key
+of the repository's own git config that is not on a short list of keys that start nothing (an include, whose file may
+apply only in a lane's worktree, a hook, filter or driver, but also a harmless setting such as `pull.rebase`), each
+executable hook file, and each nested repository (a gitlink directory with its own `.git`, or a git directory below
+`.git/modules`), on which the skill runs it again. It stops for your yes when there is one, asking again at status,
+resume, integrate and clean, and after a stop, for one you have not approved in that session; every git command of the
+skill there runs with `core.hooksPath` off, except a commit, merge or push whose hooks you approved. In any repository it shows a missing check script and
 asks before it commits one, on a new branch when yours is protected. In one that is not trusted it adds
 worktrees with `core.hooksPath` and lazy fetches off and runs no
 worktree script of the project, its integration plan also names the full suite and the regeneration command, its commits
