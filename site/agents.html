@@ -20,7 +20,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="dos-source" content="plugin/agents/code-reviewer.md@a5e1afbd5349">
 <meta name="dos-source" content="plugin/agents/performance-engineer.md@17dc8e26a08c">
-<meta name="dos-source" content="plugin/agents/qa-expert.md@e90434700599">
+<meta name="dos-source" content="plugin/agents/qa-expert.md@4ba8431fbcb2">
 <meta name="dos-source" content="plugin/agents/research-analyst.md@167b2f0a4a79">
 <meta name="dos-source" content="plugin/agents/scout.md@c868f519d91e">
 <meta name="dos-source" content="plugin/agents/verifier.md@6322eac052b9">
@@ -105,7 +105,7 @@
       <div class="fact"><dt>Turn cap</dt><dd>100</dd></div>
       <div class="fact"><dt>Tools</dt><dd>Read, Bash, Glob, Grep, Skill</dd></div>
       <div class="fact"><dt>Edits files</dt><dd>No</dd></div>
-      <div class="fact"><dt>Used by</dt><dd>code-review, and through it pr-cycle, implement-backlog and open-pr; audit-to-backlog (correctness, and tests with a testing brief)</dd></div>
+      <div class="fact"><dt>Used by</dt><dd>code-review, and through it pr-cycle, implement-backlog and open-pr; audit-to-backlog (correctness)</dd></div>
     </dl>
     <h3 id="what-code-reviewer-checks">What code-reviewer checks</h3>
     <ul>
@@ -321,13 +321,13 @@
     <p><a href="https://github.com/msolecki/developer-os/blob/main/plugin/agents/performance-engineer.md">Read performance-engineer.md on GitHub</a></p>
 
     <h2 id="qa-expert">qa-expert</h2>
-    <p>Assesses test quality and coverage gaps for a named change or module, and writes the missing tests when asked. Use it when you need to know whether a change is actually verified.</p>
+    <p>Dispatched by audit-to-backlog for the tests pass. Assesses test quality and coverage gaps for a named change or module. Use it directly to learn whether a change is verified, or to write its missing tests.</p>
     <dl class="facts">
       <div class="fact"><dt>Model</dt><dd>sonnet</dd></div>
       <div class="fact"><dt>Turn cap</dt><dd>100</dd></div>
       <div class="fact"><dt>Tools</dt><dd>Read, Grep, Glob, Bash, Write, Edit, Skill</dd></div>
       <div class="fact"><dt>Edits files</dt><dd>Tests only, and only when asked</dd></div>
-      <div class="fact"><dt>Used by</dt><dd>On request; no skill dispatches it (audit-to-backlog's tests pass goes to code-reviewer)</dd></div>
+      <div class="fact"><dt>Used by</dt><dd><a href="skills/audit-to-backlog.html">audit-to-backlog</a> (tests, as an assessment only); on request</dd></div>
     </dl>
     <h3 id="what-qa-expert-checks">What qa-expert checks</h3>
     <ul>

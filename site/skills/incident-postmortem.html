@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/incident-postmortem/SKILL.md@307758bc539e">
+<meta name="dos-source" content="plugin/skills/incident-postmortem/SKILL.md@0d19d3296883">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -50,8 +50,8 @@
     <dl class="facts">
       <div class="fact"><dt>Group</dt><dd>Engineering</dd></div>
       <div class="fact"><dt>Kind</dt><dd>Action</dd></div>
-      <div class="fact"><dt>Writes</dt><dd>Nothing</dd></div>
-      <div class="fact"><dt>Asks before</dt><dd>Creating backlog items, publishing or sending the postmortem: only when you ask for it</dd></div>
+      <div class="fact"><dt>Writes</dt><dd>The saved postmortem and <code>INC-</code> backlog items, only on your yes; otherwise nothing</dd></div>
+      <div class="fact"><dt>Asks before</dt><dd>Saving the postmortem, creating backlog items, publishing or sending it</dd></div>
     </dl>
 
     <h2 id="when-it-runs">When it runs</h2>
@@ -70,18 +70,21 @@
       <li><strong>States the impact:</strong> who and what was affected, for how long, how many, data lost, money or SLA effect, each number with its source or <code>unknown</code>.</li>
       <li><strong>Writes the root cause</strong> as a chain: trigger, underlying defect, and why tests, review or alerts did not stop it. It names systems and conditions, never people, and grades each claim.</li>
       <li><strong>Reviews the response:</strong> what went well, what went badly, where luck helped, and how long detection and mitigation took.</li>
-      <li><strong>Lists actions</strong> as prevent, detect or mitigate, each with an owner role, a priority and a verifiable done condition, offers to write the top ones to the backlog in the <a href="audit-to-backlog.html">audit-to-backlog</a> item format (<code>INC-</code> prefix, a <code>Check</code> or <code>Manual:</code>, the owner role in the item text and never in <code>Owner:</code>), and offers <a href="brain-capture.html">brain-capture</a> when the incident taught a lasting lesson.</li>
+      <li><strong>Lists actions</strong> as prevent, detect or mitigate, each with an owner role, a priority and a verifiable done condition, and marks each one that changes the repository (code, configuration, tests or docs in it). Only those can become backlog items; rotating a key, a vendor call or a console setting stays in the postmortem.</li>
+      <li><strong>Offers what comes next:</strong> saving the postmortem to a path you name, so the items can cite it; writing the top marked actions to the backlog in the <a href="audit-to-backlog.html">audit-to-backlog</a> item format (<code>INC-</code> prefix, a <code>Check</code> or <code>Manual:</code>), in backlog files it finds or creates as audit-to-backlog does, each item readable without the chat, with the graded root-cause line and the incident date or a <code>file:line</code> as <code>Evidence</code> and the owner role in the item text, never in <code>Owner:</code>; and <a href="brain-capture.html">brain-capture</a> when the incident taught a lasting lesson.</li>
     </ol>
 
     <h2 id="boundaries">Boundaries</h2>
     <div class="callout">
       <h3 id="stops-when">Stops when</h3>
-      <p>The postmortem text is shown. Creating backlog items, opening tickets, publishing it and sending it to anyone are separate steps you start.</p>
+      <p>The postmortem text and its offers are shown. Saving it, creating backlog items, opening tickets, publishing it and sending it to anyone are separate steps you start.</p>
     </div>
     <div class="callout never">
       <h3 id="never">Never</h3>
       <ul>
         <li>Name or blame a person.</li>
+        <li>Put a secret or a client's personal data from a log or an export into the postmortem or an item; it writes <code>[REDACTED]</code> in its place.</li>
+        <li>Write an action that changes nothing in the repository as a backlog item.</li>
         <li>Invent a time, a number or a cause.</li>
         <li>Change production, or send or publish the postmortem without your explicit authorization.</li>
         <li>Write a postmortem for an incident that is still live.</li>

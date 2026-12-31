@@ -152,7 +152,7 @@ REASONS = {
     "slow": "This command is too long for the guard to check in time; read it before running it.",
     "install": "Dependency install, update or removal rewrites dependencies and the lockfile.",
     "push": "Force push can overwrite others' commits; use --force-with-lease alone.",
-    "pushdefault": "This pushes to a default branch (main, master, development, dev), which others build on and deploy from; push a feature branch and open a pull request.",
+    "pushdefault": "This pushes to a default branch (main, master, development, develop, dev), which others build on and deploy from; push a feature branch and open a pull request.",
     "destroy": "This deletes files outside a temp directory or discards uncommitted work; git cannot bring back uncommitted changes or untracked files.",
     "protected": "This file holds secrets, your user-level agent or shell config, or the project's agent config; edit it only on your request.",
     "hooks": "This file sets which git hooks run or what they do (git config, a hook script, husky, lefthook, pre-commit); change it only on your request.",
