@@ -71,6 +71,20 @@ for pair in "3rd~$third" "6th~$sixth"; do
   case ${pair#*~} in *"ask the user"*) r=asks ;; *"stop, and report the error and what you tried in your final answer"*) r=reports ;; *) r="output ${pair#*~}" ;; esac
   check "${pair%%~*} failure in a subagent says to report back" "$r" reports
 done
+# HOOKS-34: a headless main session (claude -p, a lane) has no user to ask either.
+htext() { printf '%s' "$1" | env -i PATH="$PATH" HOME="$tmp/home" CLAUDE_PLUGIN_DATA="$tmp/data" CLAUDE_CONFIG_DIR="$tmp/config" \
+  CLAUDE_CODE_ENTRYPOINT="$2" DEVELOPER_OS_HOOK_TRACE=1 python3 "$hook" 2>>"$tmp/stderr"; }
+for e in sdk-cli sdk-py cli; do
+  [ "$e" = cli ] && want=asks || want=reports
+  for i in 1 2; do run "$(bash_fail "s22$e" make)" >/dev/null; done
+  third=$(htext "$(bash_fail "s22$e" make)" "$e")
+  for i in 4 5; do run "$(bash_fail "s22$e" make)" >/dev/null; done
+  sixth=$(htext "$(bash_fail "s22$e" make)" "$e")
+  for pair in "3rd~$third" "6th~$sixth"; do
+    case ${pair#*~} in *"ask the user"*) r=asks ;; *"stop, and report the error and what you tried in your final answer"*) r=reports ;; *) r="output ${pair#*~}" ;; esac
+    check "entrypoint $e, ${pair%%~*} failure: $want" "$r" "$want"
+  done
+done
 check "other command" "$(run "$(bash_fail s1 'npm run lint')")" silent
 check "other session" "$(run "$(bash_fail s2 'npm test')")" silent
 run "$(bash_fail s3 'make')" >/dev/null; run "$(bash_fail s3 'make')" >/dev/null
