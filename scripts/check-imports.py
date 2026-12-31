@@ -16,9 +16,11 @@ ALLOWED = {"__future__", "calendar", "datetime", "glob", "hashlib", "itertools",
 # urllib.parse holds pure string functions, while urllib and its other submodules (urllib.request) reach the network.
 ALLOWED_SUBMODULES = {"urllib.parse"}
 # lanes.py reads the kernel's process table through ctypes where a sandbox denies the exec of `ps` (D41).
-# expired.py, note_keys.py and garden.py import the hooks' own _notes.py (the one copy of the note frontmatter and expiry rules),
-# own_file.py their _devos.py (the one test of whether a file came with the repository, which state-card.py uses too).
-ALLOWED_IN = {"plugin/skills/parallel-lanes/lanes.py": {"ctypes"},
+# expired.py, note_keys.py and garden.py import the hooks' own _notes.py (the one copy of the note frontmatter and expiry
+# rules),
+# own_file.py and lanes.py their _devos.py (the one test of whether a file came with the repository, which state-card.py
+# uses too).
+ALLOWED_IN = {"plugin/skills/parallel-lanes/lanes.py": {"ctypes", "_devos"},
               "plugin/skills/brain-search/expired.py": {"_notes"},
               "plugin/skills/brain-search/note_keys.py": {"_notes"},
               "plugin/skills/brain-garden/garden.py": {"_notes"},

@@ -48,6 +48,11 @@ Never include the content of a vault or a secret. Describe it instead.
   tell its untracked state or approval files from your own. The core rules keep
   only the last step: copy none of its configuration into `~/.claude` unread; `/developer-os:setup-check` repeats the whole
   procedure at the end of its report.
+- Known limit: three skill scripts let git run a clean filter that the repository's own git config names, as a plain
+  `git status` there does: session-retro's `state.py` (`git status`), docs-sync's `moved_refs.py` (`git diff` against
+  the working tree) and parallel-lanes' `lanes.py` (`git status` in lane worktrees). Only a repository that came with
+  its `.git` directory can carry one (a clone does not), and these scripts run only when you use the skill. All three
+  turn `log.showSignature` off, so none starts the signature program such a config names through it.
 - Updates come from this Git repository through the Claude Code plugin marketplace: each update
   installs the latest release tag. An update can change `plugin/hooks/hooks.json` and the
   hook scripts, which run in every session. Review the diff between the two release tags before you

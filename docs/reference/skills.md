@@ -384,7 +384,9 @@ pushes without force to your push remote and opens the PR in the base repository
 or reports the PR the branch already has. The PR title goes in single quotes, so the shell runs nothing in a commit
 subject, and a branch or remote name outside the safe pattern of
 [untrusted-data](../../plugin/skills/instruction-review/references/untrusted-data.md) stops it. A hook that refuses the
-commit or the push is final; it never merges the PR.
+commit or the push is final; it never merges the PR. It decides trust before any repository code runs: your own project
+gets no new question, while in a repository that is not trusted it asks before the fast check, the full suite and the
+commit and push hooks, naming their commands, stops without a yes, and gives code-review the `Untrusted repository` line.
 
 ### Which PR skill
 
@@ -603,7 +605,11 @@ bumps a version, pushes, publishes or rewrites a released section.
 backlog items, and backlog bullets that link a plan, go to implement-backlog. Before a launch: a clean tree, `claude` and `python3` on
 `PATH`, a known fast check, 2–6 lanes whose owned paths do not overlap (shared files such as a
 lockfile belong to no lane), a budget in USD you name for each lane (there is no default), and a
-git-ignored run directory and `.worktrees/`. The skill writes `lanes.json` (the root, the base commit,
+git-ignored run directory and `.worktrees/`. Before the first worktree the skill decides trust (your own project gets no
+new question) and keeps it on the `Trust:` line of its state section; a missing line, or one in a state file git tracks,
+counts as not trusted. In a repository that is not trusted it adds worktrees with `core.hooksPath` off and runs no
+worktree script of the project, its integration plan also names the full suite and the regeneration command, its commits
+in `_integrate` run no hook, and every integration review round gets the `Untrusted repository` line. The skill writes `lanes.json` (the root, the base commit,
 the turn cap and, per lane, its budget, optional model, fast check and extra tools) and shows it with one command;
 a lane that only searches, collects or verifies gets `"model": "sonnet"`, passed as `--model`;
 `lanes.py`, a standard-library script beside the skill, launches, reports, stops, resumes, integrates and cleans up the lanes
@@ -670,7 +676,9 @@ answer in Needs you. A pre-commit hook defined in git config (`hook.<name>.event
 prints a note. Files a hook reads that none of these screens cover, such as `lint-staged` in `package.json`, stay for
 a read of the diff), reads a `pids.txt` line only when it holds a lane name, a numeric PID and a UUID session id,
 and marks a lane whose worktree `.git` file no longer points into the repository's own `.git/worktrees`,
-without running git there. The budget is checked after a response, so a
+without running git there. Every subcommand but `stop` first refuses a run directory that may have come with the
+repository: one git tracks, one reached through a symlink below the checkout, or one that holds a symlink (`_devos.foreign()`,
+the test `own_file.py` uses), before it takes the run's lock. The budget is checked after a response, so a
 lane can pass it; a lane cut off by it is marked. A finished lane with no report or a `CONTINUING` one
 can be resumed: `lanes.py resume` continues its session with `claude -p --resume` and the same
 `--max-budget-usd` after the user's yes, and refuses a lane with a changed `LANES.md`, `lanes.json`,
@@ -682,7 +690,8 @@ process table (D41). `lanes.py stop` ends the whole group (SIGTERM, SIGKILL afte
 recorded PID alone would leave `claude` running. `launch --missing` starts the lanes a launch that stopped part-way
 did not start, and refuses after a changed hashed file. `clean` prints which lane worktrees go and which stay;
 `clean --apply` removes them without `--force`, keeps any branch with commits past the base, copies each report into
-the run directory and leaves `_integrate` alone; a lane or `_hook` worktree that holds another registered worktree
+the run directory and leaves `_integrate` alone; a lane worktree whose HEAD is not on `lanes/<run>/<lane>` (detached or
+switched) stays, because commits made there may be on no branch once it is gone; a lane or `_hook` worktree that holds another registered worktree
 stays (compared by device and inode), in `clean` and in `integrate`, since its status does not show that one's ignored
 directory; when the run is finished or abandoned with no lane left to resume,
 the skill then deletes the run's `## parallel-lanes` section of `docs/plans/.devos-state.md`. On macOS each lane runs under `caffeinate -i -w`. The skill's

@@ -484,6 +484,38 @@ rm -f "$T/planted-marker"
 out=$(python3 -I "$T/bare.py" "$lanes" "$repo/vendor/fx.git" 2>&1)
 has "lanes.py's git does not discover a bare repository" "code 128 " "$out"
 [ ! -e "$T/planted-marker" ] && ok "lanes.py's git ran no filter of a bare repository" || bad "lanes.py's git ran a bare repository's filter"
+# LANES-27: a run directory git tracks, or one reached or filled through a link, may have come with the repository.
+mkrepo trackedrun
+l launch "$R" > /dev/null 2>&1
+settle
+git -C "$repo" add -f docs/plans/lanes/run/LANES.md
+pidlines=$(grep -c . "$R/pids.txt")
+for sub in status conflicts clean "clean --apply" "resume a" integrate "launch --missing"; do
+  # shellcheck disable=SC2086  # the subcommand and its argument are two words
+  set -- $sub
+  err=$(l "$1" "$R" ${2:+"$2"} 2>&1)
+  expect "$sub refuses a run directory git tracks" 1 $?
+  has "$sub says why it refuses it" "docs/plans/lanes/run is refused: git tracks it" "$err"
+done
+expect "no lane starts from a tracked run directory" "$pidlines" "$(grep -c . "$R/pids.txt")"
+[ ! -e "$repo/.worktrees/run/_integrate" ] && [ -d "$repo/.worktrees/run/a" ] &&
+  ok "no worktree is added or removed for a tracked run directory" || bad "a tracked run directory changed the worktrees"
+git -C "$repo" rm -q --cached docs/plans/lanes/run/LANES.md
+l status "$R" > /dev/null 2>&1
+expect "an untracked run directory is read again" 0 $?
+ln -s "$repo" "$T/trackedrun-alias"
+l status "$T/trackedrun-alias/docs/plans/lanes/run" > /dev/null 2>&1
+expect "a link to the checkout itself does not refuse its run directory" 0 $?
+mv "$R/LANES.md" "$T/trackedrun-lanes.md"
+ln -s "$T/trackedrun-lanes.md" "$R/LANES.md"
+has "a run directory that holds a link is refused" "docs/plans/lanes/run is refused: LANES.md in it is a symlink" \
+  "$(l status "$R" 2>&1)"
+rm "$R/LANES.md"
+mv "$T/trackedrun-lanes.md" "$R/LANES.md"
+mv "$R" "$repo/docs/plans/moved-run"
+ln -s ../moved-run "$R"
+has "a run directory reached through a link is refused" \
+  "docs/plans/lanes/run is refused: it is reached through a symlink" "$(l status "$R" 2>&1)"
 # The hashes of the launch files are of their bytes: no filter of the repository runs on them.
 mkrepo hashfilter
 git -C "$repo" config filter.y.clean "touch '$T/filter-marker'; cat"
@@ -712,7 +744,8 @@ expect "a failing merge-tree exits 1" 1 $?
 has "and names the pair and the exit code" "a b: git merge-tree failed (exit 2)" "$err"
 
 mkdir "$T/oldgit"
-printf '#!/bin/sh\necho "git version 2.30.1"\n' > "$T/oldgit/git"
+# Only the version is old: every other call goes to the real git, which answers whether the run directory is tracked.
+printf '#!/bin/sh\ncase " $* " in *" --version "*) echo "git version 2.30.1" ;; *) exec "%s" "$@" ;; esac\n' "$realgit" > "$T/oldgit/git"
 chmod +x "$T/oldgit/git"
 out=$(PATH="$T/oldgit:$PATH" python3 -I "$lanes" conflicts "$R")
 expect "old git exits 0" 0 $?
@@ -2433,6 +2466,22 @@ expect "clean --apply exits 0" 0 $?
 expect "clean --apply deletes the empty branch and keeps the others" "lanes/run/a lanes/run/c" \
   "$(git -C "$repo" for-each-ref --format='%(refname:short)' 'refs/heads/lanes/run/' | tr '\n' ' ' | sed 's/ $//')"
 expect "clean --apply keeps the lane's report in the run directory" "BLOCKED" "$(cat "$R/REPORT-b.md" 2>/dev/null)"
+
+# --- clean --apply keeps a worktree whose HEAD left the lane branch: commits there are not counted on that branch, and on a
+# detached HEAD no ref holds them once the worktree is gone
+mkrepo detached
+l launch "$R" > /dev/null 2>&1
+settle
+git -C "$repo/.worktrees/run/a" checkout -q --detach
+printf 'detached work\n' > "$repo/.worktrees/run/a/f.txt"
+commit "$repo/.worktrees/run/a" "detached work"
+git -C "$repo/.worktrees/run/b" checkout -q -b side
+out=$(l clean "$R" --apply 2>&1)
+has "clean keeps a worktree on a detached HEAD and says why" "keep .worktrees/run/a: HEAD is not on lanes/run/a" "$out"
+has "clean keeps a worktree on another branch and says why" "keep .worktrees/run/b: HEAD is not on lanes/run/b" "$out"
+expect "the detached commit is still checked out" "detached work" "$(git -C "$repo/.worktrees/run/a" log -1 --format=%s 2>/dev/null)"
+expect "clean --apply deletes no branch of a worktree it keeps" "lanes/run/a lanes/run/b" \
+  "$(git -C "$repo" for-each-ref --format='%(refname:short)' 'refs/heads/lanes/run/' | tr '\n' ' ' | sed 's/ $//')"
 
 # --- clean --apply keeps a lane worktree that holds another registered worktree: its status does not show the ignored
 # .worktrees/ directory, so removing it would delete the inner one's uncommitted files
