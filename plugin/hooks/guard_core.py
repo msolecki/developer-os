@@ -2307,6 +2307,12 @@ def feeds(names):
     return any(RUN_SHELL.fullmatch(n) or RUN_INTERP.fullmatch(n) or n in REMOTE or n in TEXT_RUNNERS for n in names)
 
 
+def feeds_line(line):
+    """feeds() over the commands of every segment."""
+    segs = map(split_words, re.split(r"[;&|()`]", line))
+    return feeds({words[i].rsplit("/", 1)[-1] for words in segs for i in exec_positions(words)})
+
+
 def shell_fed(line):
     """A shell reading its script from a pipe (`| (sh)` too), a here-string or `<(…)`; then every word is a command."""
     parts = re.split(r"([;&|()`])", line.replace("&&", ";").replace("||", ";").replace("|&", "|"))
@@ -3284,10 +3290,25 @@ def in_place(w):
     return (len(name) >= 6 and "--in-place".startswith(name)) or re.match(r"-(?![MmI])[a-zA-Z]*i", w) is not None
 
 
+SEARCHES = {"grep", "egrep", "fgrep", "rg", "diff"}
+# `git grep -O<pager>` and `rg --pre <command>` run a program.
+SEARCH_RUNS = lazy_regex(r"-[A-Za-z]*O|--op|--pre")
+
+
+def only_searches(words, pos):
+    """Every command of the segment is a search or a diff, whose words are text (`grep -rn "eslint --fix"`, `git diff -u
+    HEAD -- test`), and no command on the line may run that text (LINE["feeds"])."""
+    names = [words[i].rsplit("/", 1)[-1] for i in pos if words[i] not in KEYWORDS]
+    return (bool(names) and not LINE["feeds"] and all(n in SEARCHES or n == "git" for n in names)
+            and all(sub in GIT_READERS for sub, _ in git_subs(words, pos))
+            and not any(SEARCH_RUNS.match(w) for w in words))
+
+
 def rewrites(words, pos, allowed=frozenset()):
     """A rewriting tool run, `gh pr checkout` or a git write in one segment; allowed passes unless whole_tree()."""
-    if any(w.split("=")[0] in FIX_FLAGS for w in words) or (
-            {"-u", "--update"} & set(words) and TEST_RUNNERS & {w.rsplit("/", 1)[-1] for w in words}):
+    if (any(w.split("=")[0] in FIX_FLAGS for w in words) or (
+            {"-u", "--update"} & set(words) and TEST_RUNNERS & {w.rsplit("/", 1)[-1] for w in words})) and not only_searches(
+                words, pos):
         return True
     if any(words[i].rsplit("/", 1)[-1] == "gh" and words[i + 1:i + 3] == ["pr", "checkout"] for i in pos):
         return True
@@ -5362,6 +5383,7 @@ def main():
         view(cmd, ";", mask=True), view(cmd, " ", mask=True)]))
     LINE["cd"] = any(re.search(r"(?:^|[\s;&|()`])(?:cd|chdir|pushd|popd)(?:[\s;&|()`]|$)", v) for v in views)
     LINE["elsewhere"] = LINE["cd"] or any(map(git_elsewhere, views))
+    LINE["feeds"] = agent(raw) not in READ_ONLY | WRITERS or any(map(feeds_line, views))
     for v in views:
         # Past the hook timeout Claude Code would run the command unchecked, so a slow one asks instead.
         if time.monotonic() - began > SCAN_SECONDS or scan_cost(v) > SCAN_COST:

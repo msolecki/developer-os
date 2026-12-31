@@ -3970,6 +3970,31 @@ rm /srv/docs/app/tests/a.md
 git rm docs/specs/a.md tests/b.test.ts
 mv tests/a.md tests/a.md.bak
 EOF
+# GUARD-71: a search or a diff that mentions a rewrite flag writes nothing
+table pass '' ro <<'EOF'
+grep -rn "eslint --fix" .github
+rg -n "prettier --write" docs
+git grep -n "eslint --fix"
+git diff -u HEAD -- test
+git log -u -- test
+git -C app show -u HEAD -- test
+if grep -q -- --fix package.json; then echo yes; fi
+EOF
+table ask 'read-only' ro <<'EOF'
+npx eslint --fix src
+npm test -- -u
+node node_modules/.bin/jest -u
+git diff -u HEAD -- test; npx eslint --fix src
+grep foo src && npx prettier --write .
+grep "$(npx eslint --fix src)" f
+grep -rl foo src | xargs npx eslint --fix
+grep -h "eslint --fix" notes.txt | sh
+git grep -O"eslint --fix" foo
+rg --pre "eslint --fix" foo
+sudo eslint --fix src
+EOF
+check pass "$(fag developer-os:implementer 'git diff -u HEAD -- test')"
+check ask "$(fag developer-os:implementer 'npx eslint --fix src')" "read-only git"
 
 [ $fail -eq 0 ] && echo "guard: all passed (shard $shard, $case_no cases in all)"
 exit $fail
