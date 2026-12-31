@@ -92,9 +92,25 @@ def texts(tool, args):
             "\n".join(s(e.get("old_string")) for e in edits)[:MAX_TEXT])
 
 
+def stamp(path):
+    """[mtime, size] of PATH itself, None when it is absent; a list, so it compares equal after a trip through JSON."""
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return None
+    return [st.st_mtime_ns, st.st_size]
+
+
+def still_empty(entry, vault):
+    """ENTRY has no notes to name, and neither VAULT nor a _Context.md it looked for has changed since."""
+    files = entry.get("files")
+    return isinstance(files, dict) and entry.get("vault") == vault and all(stamp(p) == s for p, s in files.items())
+
+
 def vault_index(_devos, _vault, cache_path, cwd):
-    """The project's notes for CWD, built once per session and repository directory and kept in CACHE_PATH.
-    {} when there is no vault, no git root or no slug; the vault is read, never written (D3)."""
+    """The project's notes for CWD, built once per session and repository directory and kept in CACHE_PATH. Without a
+    vault, a git root or a slug the entry has no `top`; it is built again once the vault or _Context.md changes, since
+    either can be set up during the session. The vault is read, never written (D3)."""
     cache = {}
     if not os.path.islink(cache_path):
         try:
@@ -105,13 +121,17 @@ def vault_index(_devos, _vault, cache_path, cwd):
     if not isinstance(cache, dict):
         cache = {}
     entry = cache.get(cwd)
-    if isinstance(entry, dict):
+    if isinstance(entry, dict) and entry.get("top"):
         return entry
-    entry = {}
     vault = _devos.vault_path()
+    if isinstance(entry, dict) and still_empty(entry, vault):
+        return entry
     dirs = _devos.git_dirs(cwd) if vault else None
     if vault and not dirs:
-        return entry  # not a repository, or git timed out: not kept, so a later edit asks git again
+        return {}  # not a repository, or git timed out: not kept, so a later edit asks git again
+    # Stamped before the slug is read: a line added in between is seen as a change at the next edit.
+    roots = [dirs[0], _devos.main_checkout(dirs[0], dirs[2])] if dirs else []
+    entry = {"vault": vault, "files": {p: stamp(p) for p in (os.path.join(r, "_Context.md") for r in roots if r)}}
     slug = _vault.project_slug(dirs) if dirs else None
     if slug:
         found, _ = _vault.notes(vault, slug)
