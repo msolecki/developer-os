@@ -80,6 +80,14 @@ expect "next inline action" "$next" 'use server' hit 'async function save(data: 
   "use server";
 }'
 expect "next directive named in a comment" "$next" 'use server' miss "  // no 'use server' here"
+expect "next database alias import" "$next" 'prisma|drizzle' hit "import { db } from '@/lib/db';"
+expect "next Prisma client package" "$next" 'prisma|drizzle' hit "import { PrismaClient } from '@prisma/client';"
+expect "next relative database import" "$next" 'prisma|drizzle' hit "import { db } from '../lib/db';"
+expect "next nested database import" "$next" 'prisma|drizzle' hit 'import { db } from "@/server/db";'
+expect "next database import with an extension" "$next" 'prisma|drizzle' hit "import { db } from './db.js';"
+expect "next Drizzle package subpath" "$next" 'prisma|drizzle' hit "import { eq } from 'drizzle-orm/pg-core';"
+expect "next module whose name starts with db" "$next" 'prisma|drizzle' miss "import { debounce } from '@/lib/dbounce';"
+expect "next module whose name ends with db" "$next" 'prisma|drizzle' miss "import { read } from './indexeddb';"
 
 tp=testing-conventions/references/php.md
 expect "php local-time fixture" "$tp" 'DateTime' hit "\$at = new DateTime('2030-01-01 08:00');"
