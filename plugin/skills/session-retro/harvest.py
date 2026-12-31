@@ -402,7 +402,10 @@ def scan(path, start, scope, seen, found, errors, gone=None):
                 continue
             project = project_name(d.get("cwd"))
             session = str(d.get("sessionId") or "")[:8] or "-"
-            content = (d.get("message") or {}).get("content")
+            message = d.get("message")
+            if message is not None and not isinstance(message, dict):
+                continue
+            content = (message or {}).get("content")
             blocks = [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
             if d["type"] == "assistant":
                 pending, rejected = None, False
