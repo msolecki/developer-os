@@ -387,7 +387,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Guard: running a test by a quoted name that holds an install word (`npm test -- -t "remove item"`) no longer asks as
   a dependency install (GUARD-68).
 - Guard: `rm -rf` of a temp or ignored path no longer asks because `$?`, `$$` or `$!` stands elsewhere on the line, and
-  `rm -rf "$d"` passes after `d=$(mktemp -d)` (GUARD-70).
+  `rm -rf "$d"` passes after `d=$(mktemp -d)`; a path below it (`$d/x`) still asks (GUARD-70).
 - State card: a long `Next:` line gets the room a short `If:` leaves, before any other line of its section (HOOKS-29).
 - State card: a headless run (`claude -p`, a lane) is no longer told to hand its task to a fresh session after the
   second compaction (HOOKS-30).
