@@ -12,6 +12,8 @@ HEAD = 65536  # how much of a note notices and expired.py read for its frontmatt
 DATE = re.compile(r"([0-9]{4}-[0-9]{2}-[0-9]{2})((?![ \tT]|$).)?")
 # A `refs:` entry is "<slug>:<repository-relative path>"; the path must stay inside the repository: no `..` segment.
 REF = re.compile(r"([a-z0-9-]{1,64}):((?![-/])(?!(?:[^\n]*/)?\.\.(?:/|\Z))[^'\"$`\\\n]{1,512})")
+# A quoted string (group 1, kept) or a YAML comment: a `#` at the start or after a blank, to the end.
+COMMENT = re.compile(r"""("[^"]*"|'[^']*')|(?:^|[ \t])#.*""")
 
 
 def unquote(v):
@@ -19,6 +21,24 @@ def unquote(v):
     if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
         v = v[1:-1]
     return v.strip()
+
+
+def uncommented(value):
+    """A frontmatter value without its ` # ...` comment; a `#` inside quotes is text."""
+    return COMMENT.sub(lambda m: m.group(1) or "", (value or "").strip()).strip()
+
+
+def scalar(value):
+    """The one reading of `status:`, `origin:` and `project:`: no comment, no quotes, a list of one item is that item."""
+    v = uncommented(value)
+    if v.startswith("[") and v.endswith("]") and "," not in v:
+        v = v[1:-1]
+    return unquote(v)
+
+
+def external(meta):
+    """Any `origin:` that says something: an unknown one is trusted no more than `external`."""
+    return scalar(meta.get("origin")).lower() not in ("", "null", "~")
 
 
 def ref_entries(value):
@@ -48,7 +68,7 @@ def valid_date(text):
 
 def frontmatter(text):
     """{key: first raw value} of the leading `---` block, or None when it is missing or not closed.
-    A block list (`key:` then `- item` lines) is kept in the inline `[a, b]` form."""
+    A block list (`key:` then `- item` lines) is kept in the inline `[a, b]` form, its items without comments."""
     m = re.match(r"---[ \t]*\r?\n(.*?)^---[ \t]*\r?$", text, re.M | re.S)
     if not m:
         return None
@@ -59,19 +79,20 @@ def frontmatter(text):
         if kv:
             listing = None
             if kv.group(1) not in meta:
-                meta[kv.group(1)] = kv.group(2)
-                listing = kv.group(1) if not kv.group(2).strip() else None
+                opens = not uncommented(kv.group(2))  # a comment alone leaves the key open for a block list
+                meta[kv.group(1)] = "" if opens else kv.group(2)
+                listing = kv.group(1) if opens else None
         elif item and listing:
-            items = meta[listing].strip()[1:-1] if meta[listing].strip() else ""
-            meta[listing] = "[%s]" % ", ".join(p for p in (items, item.group(1)) if p)
-        elif line.strip():
+            items = meta[listing][1:-1]
+            meta[listing] = "[%s]" % ", ".join(p for p in (items, uncommented(item.group(1))) if p)
+        elif line.strip() and not line.lstrip().startswith("#"):
             listing = None  # any other text ends the block list
     return meta
 
 
 def unreviewed(meta):
-    """Only such a note expires (D4); the status is read in any case, with or without quotes."""
-    return unquote(meta.get("status", "")).lower() == "inbox"
+    """Only such a note expires (D4); the status is read in any case."""
+    return scalar(meta.get("status")).lower() == "inbox"
 
 
 def expires_on(meta):

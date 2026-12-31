@@ -31,6 +31,49 @@ expect "a named note is read wherever it lies" "$V/_archive/old.md" \
   "$(python3 -I "$K" --status archived "$V/_archive/old.md" "$V/DEV/body.md")"
 expect "-0 ends each path with a NUL" "$V/DEV/quoted.md|" "$(python3 -I "$K" -0 --status archived "$V/DEV/quoted.md" | tr '\0' '|')"
 
+# BRAIN-38: a comment or a list form of `status:`, `origin:` and `project:` reads like the plain one.
+F=$T/forms
+mkdir -p "$F/DEV"
+form() { printf -- '---\n%b\n---\n' "$2" > "$F/DEV/$1.md"; }
+form origin-comment 'status: active\norigin: external # wiki'
+form origin-list 'status: active\norigin: [external]'
+form origin-block 'status: active\norigin:\n  - external'
+form origin-block-comment 'status: active\norigin: # from the wiki\n  # and a remark\n  - "external" # wiki'
+form origin-unknown 'status: active\norigin: web'
+form origin-empty 'status: active\norigin: ""'
+form origin-none 'status: active\norigin: # none'
+form origin-null 'status: active\norigin: null'
+form status-comment 'status: archived # old'
+form status-list 'status: ["Archived"]'
+form status-block 'status:\n  - archived # old'
+expect "every written form of origin is external, an unknown one too" "$F/DEV/origin-block-comment.md
+$F/DEV/origin-block.md
+$F/DEV/origin-comment.md
+$F/DEV/origin-list.md
+$F/DEV/origin-unknown.md" "$(python3 -I "$K" --external "$F")"
+expect "an empty origin is not external" "$F/DEV/origin-empty.md
+$F/DEV/origin-none.md
+$F/DEV/origin-null.md" "$(python3 -I "$K" --status active --not-external "$F")"
+expect "a status with a comment or as a list is that status" "$F/DEV/status-block.md
+$F/DEV/status-comment.md
+$F/DEV/status-list.md" "$(python3 -I "$K" --status archived "$F")"
+
+# The hooks read the same forms: what they list, with which status and origin, for the project written in each form.
+H=$T/hooks-forms
+mkdir -p "$H/DEV"
+hook() { printf -- '---\n%b\nsummary: "s"\n---\n' "$2" > "$H/DEV/$1.md"; }
+hook comment 'status: active # ok\nproject: shop # main\norigin: external # wiki'
+hook listed 'status: [active]\nproject: [shop, other] # two\norigin: [external]'
+hook block 'status:\n  - inbox # to review\nproject:\n  - shop # main\norigin:\n  - web\ncreated: 2999-01-01'
+hook dropped 'status: archived # old\nproject: shop'
+expect "the hooks read status, origin and project like the plain form" "DEV/block.md inbox external
+DEV/comment.md active external
+DEV/listed.md active external" "$(python3 -I -B -c 'import sys
+sys.path.insert(0, sys.argv[1] + "/plugin/hooks")
+import _vault
+for n in sorted(_vault.notes(sys.argv[2], "shop")[0], key=lambda n: n[2]):
+    print(n[2], n[3], n[5])' "$R" "$H" 2>&1)"
+
 U="usage: note_keys.py [-0] [--status <status>[,<status>]] [--external | --not-external] <vault or note> ..."
 out=$(python3 -I "$K" 2>&1)
 expect "no argument is a usage error" "2 $U" "$? $out"

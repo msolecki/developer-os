@@ -110,7 +110,7 @@ def garden(vault, today):
                         has.add(key)
                         v = notes_mod.unquote(meta.get(key, ""))
                         if key == "status":
-                            st = v.lower()   # the hooks read the status in lower case
+                            st = notes_mod.scalar(meta.get(key)).lower()   # the hooks read the status in lower case
                         elif key == "type":
                             ty = v
                         elif key == "created":
@@ -199,6 +199,8 @@ def garden(vault, today):
         if "expires" in has and not valid_date(ex):
             out.append(f + ": invalid expires: " + ex)
             ex = ""
+        if "origin" in has and notes_mod.external(meta) and notes_mod.scalar(meta.get("origin")).lower() != "external":
+            out.append(f + ": invalid origin: " + notes_mod.scalar(meta.get("origin")))
         if "verified" in has and not valid_date(vf):
             out.append(f + ": invalid verified: " + vf)
         if "compiled" in has and not notes_mod.parse_day(cp):

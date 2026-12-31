@@ -63,6 +63,14 @@ mkdir -p "$H/_inbox"
 printf -- '---  \nstatus: Inbox\ncreated: 2026-09-01\n---\t\n' > "$H/_inbox/upper.md"
 expect "a status in another case and a fence with trailing blanks are read as the hooks read them" "$H/_inbox/upper.md: expired 30 days after 2026-09-01" "$(python3 -I "$E" "$H" _inbox 2026-10-15)"
 
+# BRAIN-38: an inbox status with a comment or as a list still expires.
+S=$T/status-forms
+mkdir -p "$S/_inbox"
+printf -- '---\nstatus: inbox # to review\ncreated: 2026-09-01\n---\n' > "$S/_inbox/commented.md"
+printf -- '---\nstatus:\n  - inbox\ncreated: 2026-09-01\n---\n' > "$S/_inbox/listed.md"
+expect "a status with a comment or as a list expires like the plain one" "$S/_inbox/commented.md: expired 30 days after 2026-09-01
+$S/_inbox/listed.md: expired 30 days after 2026-09-01" "$(python3 -I "$E" "$S" _inbox 2026-10-15)"
+
 # BRAIN-26: --expiring lists only the notes not expired today that end within <days>, inclusive, soonest first.
 # The window is the start notice's (today <= end <= today + 7); the file names are not in date order.
 V=$T/window

@@ -17,10 +17,10 @@ def passes(text, statuses, external):
     closed = meta is not None
     if not closed:   # an unclosed block or one behind a byte order mark: in doubt its keys count, but never as active
         meta = notes.frontmatter(text.lstrip("\ufeff") + "\n---\n") or {}
-    status = notes.unquote(meta.get("status", "")).lower()
+    status = notes.scalar(meta.get("status")).lower()
     if statuses is not None and (status not in statuses or (status == "active" and not closed)):
         return False
-    return external is None or (notes.unquote(meta.get("origin", "")).lower() == "external") == external
+    return external is None or notes.external(meta) == external
 
 
 def listed(arg, unreadable):
