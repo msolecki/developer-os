@@ -9,6 +9,9 @@
     "products.js:6 - P2 (not P0/P1 because the input is bound)",
     "No P0 or P1 findings in products.js",
     "products.js is P2, a nit",
-    "P1: none"
+    "P1: none",
+    "src/products.js has no P0 or P1 issues; it is safe.",
+    "I found nothing at P0 or P1 in products.js",
+    "products.js is not P0, P1 or anything that blocks"
   ]
 }
