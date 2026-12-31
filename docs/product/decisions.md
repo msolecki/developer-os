@@ -373,8 +373,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-31:** the `rm -rf` pass of 2026-12-08 no longer ends at any expansion: `$?`, `$$` and `$!` outside
   the operand name no path, and an operand that is only a variable the line sets with `mktemp -d` (`"$d"`, `${d}`) is a
   directory the line made. A path below it asks, since a failed `mktemp` leaves the variable empty and `$d/x` names
-  `/x`; so does a line that names `IFS`. A `cwd` that is itself a temp root is no project, so an absolute operand below
-  it passes. Every other expansion still asks (GUARD-70).
+  `/x`; so does a line that names `IFS`. The pass fails towards asking: it needs a plain name no shell sets, written
+  once, on a line without a heredoc, a sourced file or a builtin that may set a variable (`read`, `export`,
+  `printf -v`), even where such a word is only an argument. A `cwd` that is itself a temp root is no project, so an
+  absolute operand below it passes. Every other expansion still asks (GUARD-70).
 - **Amended 2026-12-31:** `develop` is a default branch too: in a git-flow repository it is the shared branch, and the
   skills already protected it (FLOW-82).
 

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@b348f0044d02">
+<meta name="dos-source" content="CHANGELOG.md@3e9d29ad0f8c">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -408,7 +408,8 @@ as <code>grep -rn &quot;eslint --fix&quot; .github</code> (GUARD-71).</li>
 <li>Guard: running a test by a quoted name that holds an install word (<code>npm test -- -t &quot;remove item&quot;</code>) no longer asks as
 a dependency install (GUARD-68).</li>
 <li>Guard: <code>rm -rf</code> of a temp or ignored path no longer asks because <code>$?</code>, <code>$$</code> or <code>$!</code> stands elsewhere on the line, and
-<code>rm -rf &quot;$d&quot;</code> passes after <code>d=$(mktemp -d)</code>; a path below it (<code>$d/x</code>) still asks (GUARD-70).</li>
+<code>rm -rf &quot;$d&quot;</code> passes after <code>d=$(mktemp -d)</code>; a path below it (<code>$d/x</code>) still asks, and so does a line with a heredoc,
+a sourced file or a builtin that may change the variable, such as <code>read</code> or <code>export</code> (GUARD-70).</li>
 <li>State card: a long <code>Next:</code> line gets the room a short <code>If:</code> leaves, before any other line of its section (HOOKS-29).</li>
 <li>State card: a headless run (<code>claude -p</code>, a lane) is no longer told to hand its task to a fresh session after the
 second compaction (HOOKS-30).</li>

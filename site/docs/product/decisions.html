@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@60a50ca2d853">
+<meta name="dos-source" content="docs/product/decisions.md@00de3405d418">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -410,8 +410,10 @@ by operand (<code>tee</code>, <code>sed -i</code>, <code>cp</code>, a download) 
 <li><strong>Amended 2026-12-31:</strong> the <code>rm -rf</code> pass of 2026-12-08 no longer ends at any expansion: <code>$?</code>, <code>$$</code> and <code>$!</code> outside
 the operand name no path, and an operand that is only a variable the line sets with <code>mktemp -d</code> (<code>&quot;$d&quot;</code>, <code>${d}</code>) is a
 directory the line made. A path below it asks, since a failed <code>mktemp</code> leaves the variable empty and <code>$d/x</code> names
-<code>/x</code>; so does a line that names <code>IFS</code>. A <code>cwd</code> that is itself a temp root is no project, so an absolute operand below
-it passes. Every other expansion still asks (GUARD-70).</li>
+<code>/x</code>; so does a line that names <code>IFS</code>. The pass fails towards asking: it needs a plain name no shell sets, written
+once, on a line without a heredoc, a sourced file or a builtin that may set a variable (<code>read</code>, <code>export</code>,
+<code>printf -v</code>), even where such a word is only an argument. A <code>cwd</code> that is itself a temp root is no project, so an
+absolute operand below it passes. Every other expansion still asks (GUARD-70).</li>
 <li><strong>Amended 2026-12-31:</strong> <code>develop</code> is a default branch too: in a git-flow repository it is the shared branch, and the
 skills already protected it (FLOW-82).</li>
     </ul>
