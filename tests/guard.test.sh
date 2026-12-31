@@ -3995,6 +3995,26 @@ sudo eslint --fix src
 EOF
 check pass "$(fag developer-os:implementer 'git diff -u HEAD -- test')"
 check ask "$(fag developer-os:implementer 'npx eslint --fix src')" "read-only git"
+# GUARD-68: the quoted name of the test to run is no install, whatever its words are
+table pass '' <<'EOF'
+npm test -- -t "remove item"
+pnpm exec playwright test --grep "add to cart"
+yarn jest --testNamePattern="remove item"
+pnpm --filter web run test:unit -- -t 'add to cart'
+npm test -- -t "install the package" src/a.test.ts
+EOF
+table ask 'guard:install' <<'EOF'
+npm test -- -t "remove item" && npm install zod
+npm test -- -t "$(npm install zod)"
+npm test -- -t "a b" add zod
+npm test -- -t "add" item
+npm install -t "add item" zod
+npm run build -- -t "add to cart"
+npm test -- --title "add to cart"
+pnpm exec playwright test --grep add to cart
+echo " npm test -t "; npm install zod; " x "
+echo $'\' npm test -t "' ; npm install zod; echo "a"
+EOF
 
 [ $fail -eq 0 ] && echo "guard: all passed (shard $shard, $case_no cases in all)"
 exit $fail

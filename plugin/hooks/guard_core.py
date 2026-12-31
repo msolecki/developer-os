@@ -3034,6 +3034,44 @@ def texts(s):
     return s
 
 
+PM_START = lazy_regex(r"(?:^|(?<=[\s;&|(]))(?:[^\s;&|()<>\"'`]*/)?(?:npm|pnpm|yarn|bun)(?=\s)")
+TEST_WORD = lazy_regex(r"(?:.*/)?(?:test(?::[\w:.-]+)?|jest|vitest|playwright)")
+TEST_NAME = lazy_regex(r"(-t|--grep|--testNamePattern)(=?)(.*)", re.S)
+# What puts the quotes of QUOTED_SPAN out of step with the shell, or runs a part of a quoted word.
+QUOTES_UNSURE = lazy_regex(r"\$[('\"]|`|<<")
+
+
+def test_names(s):
+    """The quoted name of the test to run (`npm test -- -t "remove item"`) becomes `x`: the runner gets it as one argument.
+    Only one with a space in it, which no package manager reads as a subcommand, after a test runner's word."""
+    if not PM_START.search(s) or QUOTES_UNSURE.search(s):
+        return s
+    spans = [m.span() for m in QUOTED_SPAN.finditer(s) if m.group(0)[0] != "\\"]
+    out, last, at = [], 0, 0
+    for m in PM_START.finditer(s):
+        while at < len(spans) and spans[at][1] <= m.start():
+            at += 1
+        if m.start() < last or (at < len(spans) and spans[at][0] < m.end()):  # read already, or text in quotes
+            continue
+        p, runs_test, valued = m.end(), False, False
+        while True:
+            w = WORD.match(s, p)
+            if not w:
+                break
+            p, word = w.end(), w.group(1)
+            name = TEST_NAME.fullmatch(word)
+            value = word if valued else name.group(3) if name and name.group(2) else ""
+            if runs_test and QUOTED.fullmatch(value) and re.search(r"\s", value):
+                out += [s[last:p - len(value)], "x"]
+                last = p
+            valued = name is not None and not name.group(2) and not name.group(3)
+            runs_test = runs_test or TEST_WORD.fullmatch(word) is not None
+        if last < p:
+            out.append(s[last:p])
+            last = p
+    return "".join(out) + s[last:]
+
+
 # Commands that never run the text they read: a quoted-delimiter heredoc into them is data (`gh` only without `api`).
 INERT = {"cat", "tee", "git", "gh", "echo", "printf", "cd", "mkdir", "ls", "pwd", "true", "wc", "head", "tail", "grep",
          "rg", "sort", "diff"}
@@ -3148,7 +3186,7 @@ def messages(cmd):
     except ValueError:
         return cmd
     t = heredocs(s) if "commit" in s else s
-    t = bodies(texts(t))
+    t = bodies(test_names(texts(t)))
     return cmd if t == s else json.dumps(t, ensure_ascii=False)[1:-1]
 
 
