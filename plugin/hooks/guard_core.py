@@ -3443,7 +3443,8 @@ def sent(views, u, cmd="", outputs=True):
 
 def commits(line):
     for seg in re.split(r"[;&|()`]", line):
-        if any(sub == "commit" for sub, _ in git_subs(split_words(seg))):
+        words = split_words(seg)
+        if any(sub == "commit" for sub, _ in git_subs(words, exec_positions(words))):
             return True
     return False
 

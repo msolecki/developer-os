@@ -3904,5 +3904,16 @@ for c in 'gsed -i s/a/b/ README.md' 'sed --in-pl s/a/b/ README.md'; do
 done
 # sweep-l9 end
 
+# GUARD-72: the commit reminder comes for a commit, not for a mention of one
+table pass '' <<'EOF'
+echo git commit
+grep -rn "git commit" docs
+EOF
+table ctx 'fast check' <<'EOF'
+git commit -m x
+cd app && git commit -m x
+sh -c "git commit -m x"
+EOF
+
 [ $fail -eq 0 ] && echo "guard: all passed (shard $shard, $case_no cases in all)"
 exit $fail
