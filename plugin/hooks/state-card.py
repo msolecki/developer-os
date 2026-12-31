@@ -140,6 +140,15 @@ def section_name(part):
     return m.group(1).decode("utf-8", "replace").rstrip() if m else ""
 
 
+def share_out(sizes, room):
+    """A limit per size, together within ROOM: equal shares, the shortest first, so what it leaves goes to the longer ones."""
+    limit, left = [0] * len(sizes), room
+    for k, i in enumerate(sorted(range(len(sizes)), key=lambda i: sizes[i])):
+        limit[i] = min(sizes[i], left // (len(sizes) - k))
+        left -= limit[i]
+    return limit
+
+
 def shorten(part, room):
     """PART in ROOM bytes: its heading, the leading lines that fit, then every `If:` and `Next:` line, which say what
     to do; an overlong one of those is cut, never inside a UTF-8 character, and ends in an ellipsis."""
@@ -148,9 +157,9 @@ def shorten(part, room):
     last = [l for l in lines if l.startswith((b"If:", b"Next:"))]
     free = room - sum(len(l) + 1 for l in head) - len(CUT) - 1
     if sum(len(l) + 1 for l in last) > free:
-        share = max(0, free // max(1, len(last)) - 1)
-        last = [l if len(l) <= share else l[:max(0, share - 3)].decode("utf-8", "ignore").encode() + ("…".encode() if share > 2 else b"")
-                for l in last]
+        shares = [max(0, n - 1) for n in share_out([len(l) + 1 for l in last], free)]
+        last = [l if len(l) <= n else l[:max(0, n - 3)].decode("utf-8", "ignore").encode() + ("…".encode() if n > 2 else b"")
+                for l, n in zip(last, shares)]
     free -= sum(len(l) + 1 for l in last)
     first = []
     for line in lines:
@@ -168,10 +177,7 @@ def fit(parts, room):
     sizes = [len(p) + 1 for p in parts]
     if sum(sizes) <= room:
         return parts
-    limit, left = {}, room
-    for k, i in enumerate(sorted(range(len(parts)), key=lambda i: sizes[i])):
-        limit[i] = min(sizes[i], left // (len(parts) - k))
-        left -= limit[i]
+    limit = share_out(sizes, room)
     return [p if sizes[i] <= limit[i] else shorten(p, limit[i]) for i, p in enumerate(parts)]
 
 
