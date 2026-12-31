@@ -19,6 +19,23 @@ note() {
     "$1" "$3" "$4" "$4" "$5" "$2" "${6:-}" > "${vault:-$tmp/vault}/$1"
 }
 
+# Starts the hook named in argv with its clock stopped and 60 s for each git call, so a loaded machine cannot spend the
+# hook's budgets and change the list. KEEP_GIT_LIMIT=1 leaves the ranking's git calls the hook's own limit.
+# subprocess is imported before the clock stops: with a stopped one its timeouts would never end.
+unhurried='import os, runpy, subprocess, sys, time
+sys.dont_write_bytecode = True
+hook = sys.argv.pop(1)
+sys.argv[0] = hook
+sys.path[0] = os.path.dirname(hook)
+import _devos
+real = _devos.run_git
+def run_git(*args, timeout=3):
+    keep = os.environ.get("KEEP_GIT_LIMIT") and "core.quotepath=false" in args
+    return real(*args, timeout=timeout if keep else 60)
+_devos.run_git = run_git
+time.monotonic = lambda: 0.0
+runpy.run_path(hook, run_name="__main__")'
+
 # run [SOURCE] [CWD] [ENV=VALUE...]: sets $code and $out, stderr included, so a crash traceback fails a silent case (T18).
 run() {
   src=${1:-startup}; dir=${2:-$tmp/repo}
@@ -26,7 +43,7 @@ run() {
   [ $# -gt 0 ] && shift
   out=$(printf '{"session_id":"s","hook_event_name":"SessionStart","source":"%s","cwd":"%s"}' "$src" "$dir" \
     | env -i PATH="$PATH" HOME="$tmp/home" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 CLAUDE_CONFIG_DIR="$tmp/config" \
-      CLAUDE_PLUGIN_DATA="$tmp/data" DEVELOPER_OS_HOOK_TRACE=1 "$@" python3 "$hook" 2>&1)
+      CLAUDE_PLUGIN_DATA="$tmp/data" DEVELOPER_OS_HOOK_TRACE=1 "$@" python3 -c "$unhurried" "$hook" 2>&1)
   code=$?
 }
 
@@ -134,14 +151,35 @@ check "branch match: an unreviewed note ranks by its path only" "$(printf '%s\n'
 check "branch match: an unmatched older note stays behind newer ones" "$([ "$(printf '%s\n' "$out" | grep -n 'payout-rounding' | cut -d: -f1)" -gt "$(printf '%s\n' "$out" | grep -n 'DEV/newest.md' | cut -d: -f1)" ] && echo yes || echo no)" yes
 run compact
 check "compact keeps the branch order" "$(printf '%s\n' "$out" | sed -n 1p)$(printf '%s\n' "$out" | sed -n 4p | cut -c1-27)" "## Project knowledge in the vault (demo-app), after compaction, notes matching this branch firstDEV/webhook-retry-limits.md"
-got=$(HOOK=$hook REPO=$tmp/repo python3 -I -c 'import importlib.util, os, sys
+# A git slower than the hook's limit costs the ranking, never the list. perl waits and then becomes git, so the hook's
+# kill leaves no process behind.
+mkdir -p "$tmp/late"
+printf '#!/bin/sh\ncase " $* " in *" core.quotepath=false "*) exec perl -e "sleep 10; exec @ARGV" "%s" "$@" ;; esac\nexec "%s" "$@"\n' \
+  "$(command -v git)" "$(command -v git)" > "$tmp/late/git"
+chmod +x "$tmp/late/git"
+run startup "$tmp/repo" PATH="$tmp/late:$PATH" KEEP_GIT_LIMIT=1
+check "git past its limit: exit 0, the plain header" "$code:$(printf '%s\n' "$out" | sed -n 1p)" "0:## Project knowledge in the vault (demo-app)"
+check "git past its limit: the hub, then the newest note" "$(printf '%s\n' "$out" | sed -n '3,4p' | cut -d' ' -f1)" "$(printf 'PROJECTS/demo-app.md\nDEV/newest.md')"
+got=$(HOOK=$hook REPO=$tmp/repo python3 -I -c 'import importlib.util, os, subprocess, sys, time
 sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("brain_index", os.environ["HOOK"])
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+real, now, step, limits = m._devos.run_git, 0.0, 0.0, []
+def run_git(*args, timeout=3):
+    global now
+    now += step
+    limits.append(round(timeout, 1))
+    return real(*args, timeout=60)
+m._devos.run_git = run_git
+time.monotonic = lambda: now
 print(sorted(m.work_terms(os.environ["REPO"])))
+limits, step = [], 0.8
+m.work_terms(os.environ["REPO"])
+print(*limits)
 m.WORK_SECONDS = -1
 print(sorted(m.work_terms(os.environ["REPO"])))')
-check "work words from the branch and its commit; none once the git deadline is spent" "$got" "$(printf "['retry', 'webhook']\n[]")"
+check "work words from the branch and its commit; git calls of 0.8 s get 1 s each and 2 s in all; none once the deadline is spent" \
+  "$got" "$(printf "['retry', 'webhook']\n1 1 0.4\n[]")"
 gitc checkout "$base"
 printf 'y\n' > "$tmp/repo/payout.ts"
 gitc add payout.ts
