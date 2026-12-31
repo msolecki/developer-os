@@ -3904,5 +3904,171 @@ for c in 'gsed -i s/a/b/ README.md' 'sed --in-pl s/a/b/ README.md'; do
 done
 # sweep-l9 end
 
+# GUARD-72: the commit reminder comes for a commit, not for a mention of one
+table pass '' <<'EOF'
+echo git commit
+grep -rn "git commit" docs
+EOF
+table ctx 'fast check' <<'EOF'
+git commit -m x
+cd app && git commit -m x
+sh -c "git commit -m x"
+EOF
+# GUARD-73: a kubectl read verb as the first operand deletes nothing; a verb that may be an option's value does not count
+table pass '' <<'EOF'
+kubectl auth can-i delete pods
+kubectl -n prod auth can-i delete pods
+kubectl --context=prod get pods delete
+kubectl describe pod delete
+kubectl logs delete
+kubectl explain delete
+EOF
+table ask 'infrastructure' <<'EOF'
+kubectl delete pods
+kubectl -n get delete pods
+kubectl --as get delete pods
+kubectl --unknown get delete pods
+kubectl --context get delete pods
+kubectl > get delete pods
+kubectl get pods && kubectl delete pods x
+kubectl get pods -o name | xargs kubectl delete
+EOF
+# GUARD-74: git plumbing that overwrites uncommitted changes as `git reset --hard` does
+table ask 'guard:destroy' <<'EOF'
+git read-tree --reset -u HEAD
+git read-tree -vu --reset HEAD
+git checkout-index -f -a
+git checkout-index --force --all
+git checkout-index -af
+EOF
+table pass '' <<'EOF'
+git read-tree HEAD
+git read-tree --reset HEAD
+git read-tree --reset -u -n HEAD
+git read-tree --reset -u --dry-run HEAD
+git checkout-index -a
+git checkout-index -f --help
+echo git checkout-index -f -a
+EOF
+# GUARD-69: a Markdown file under docs/ is no test, whatever the directory below is called
+table pass '' <<'EOF'
+git rm docs/specs/a-spec.md
+rm docs/specs/a.md
+rm ./doc/specs/a.md
+git rm packages/web/docs/specs/a.md
+mv docs/specs/a.md docs/specs/a.md.bak
+EOF
+table ask 'guard:tests' <<'EOF'
+rm specs/a.spec.ts
+git rm specs/a.md
+rm tests/docs/a.md
+git rm docs/specs/a.spec.ts
+git rm -r docs/specs
+rm docs/../tests/a.md
+rm $docs/tests/a.md
+rm /srv/docs/app/tests/a.md
+git rm docs/specs/a.md tests/b.test.ts
+mv tests/a.md tests/a.md.bak
+EOF
+# GUARD-71: a search or a diff that mentions a rewrite flag writes nothing
+table pass '' ro <<'EOF'
+grep -rn "eslint --fix" .github
+rg -n "prettier --write" docs
+git grep -n "eslint --fix"
+git diff -u HEAD -- test
+git log -u -- test
+git -C app show -u HEAD -- test
+if grep -q -- --fix package.json; then echo yes; fi
+EOF
+table ask 'read-only' ro <<'EOF'
+npx eslint --fix src
+npm test -- -u
+node node_modules/.bin/jest -u
+git diff -u HEAD -- test; npx eslint --fix src
+grep foo src && npx prettier --write .
+grep "$(npx eslint --fix src)" f
+grep -rl foo src | xargs npx eslint --fix
+grep -h "eslint --fix" notes.txt | sh
+git grep -O"eslint --fix" foo
+rg --pre "eslint --fix" foo
+sudo eslint --fix src
+EOF
+check pass "$(fag developer-os:implementer 'git diff -u HEAD -- test')"
+check ask "$(fag developer-os:implementer 'npx eslint --fix src')" "read-only git"
+# GUARD-68: the quoted name of the test to run is no install, whatever its words are
+table pass '' <<'EOF'
+npm test -- -t "remove item"
+pnpm exec playwright test --grep "add to cart"
+yarn jest --testNamePattern="remove item"
+pnpm --filter web run test:unit -- -t 'add to cart'
+npm test -- -t "install the package" src/a.test.ts
+EOF
+table ask 'guard:install' <<'EOF'
+npm test -- -t "remove item" && npm install zod
+npm test -- -t "$(npm install zod)"
+npm test -- -t "a b" add zod
+npm test -- -t "add" item
+npm install -t "add item" zod
+npm run build -- -t "add to cart"
+npm test -- --title "add to cart"
+pnpm exec playwright test --grep add to cart
+echo " npm test -t "; npm install zod; " x "
+echo $'\' npm test -t "' ; npm install zod; echo "a"
+EOF
+# GUARD-70: `$?`, `$$`, `$!` and a directory the line made with `mktemp -d` hide no operand; any other expansion may
+table pass '' <<'EOF'
+rm -rf /tmp/x; echo $?
+rm -rf /tmp/x; echo "exit=$?"
+rm -rf /tmp/x & echo $!
+mkdir /tmp/y-$$; rm -rf /tmp/x
+d=$(mktemp -d); rm -rf "$d"
+d=$(mktemp -d) && cp a.ts $d/ && rm -rf ${d}/sub "$d/x"
+d="$(mktemp -d)"; echo x > "$d/f"; rm -rf "$d"; echo "exit=$?"
+EOF
+table ask 'guard:destroy' <<'EOF'
+rm -rf src; echo $?
+rm -rf /tmp/x; echo $HOME
+rm -rf /tmp/x; echo $? $(pwd)
+rm -rf /tmp/x$$
+rm -rf /tmp/x-$?
+rm -rf $TMPDIR/x$$
+rm -rf /tmp/x; echo \$$X
+rm -rf "$d"
+rm -rf "$d"; d=$(mktemp -d)
+d=$(mktemp -d); rm -rf "$d" src
+d=$(mktemp -d); rm -rf $d/../x
+d=$(mktemp -d); rm -rf $d/*
+d=$(mktemp -d); d=src; rm -rf $d
+d=$(mktemp -d); rm -rf d
+d=$(mktemp -d); rm -rf $dd
+d=$(mktemp -d); rm -rf "$d/$X"
+d=$(mktemp -d); rm -rf ${d%/*}
+d=$(mktemp -d ./x.XXXX); rm -rf $d
+d=$(mktemp -d); rm -rf /tmp/x$d
+d=$(echo src); rm -rf "$d"
+false && d=$(mktemp -d); rm -rf $d
+rm -rf /tmp/x $(mktemp -d)
+EOF
+rx=$(mktemp -d) && mkdir -p "$rx/app/node_modules" && git init -q "$rx/app" && printf 'node_modules*\n' > "$rx/app/.gitignore"
+check pass "$(fcw "$rx/app" 'rm -rf node_modules; echo $?')"
+for c in 'rm -rf node_modules$$' 'rm -rf \"node_modules\"$$' "rm -rf $rx/app/src; echo \$?"; do
+  check ask "$(fcw "$rx/app" "$c")" "guard:destroy"
+done
+rm -rf "$rx"
+# a temp root as the working directory is no project: an absolute operand below it passes
+check pass "$(fcw /tmp 'rm -rf /tmp/x; echo $?')"
+for c in 'rm -rf x' 'rm -rf /tmp' 'rm -rf /tmp/../x'; do
+  check ask "$(fcw /tmp "$c")" "guard:destroy"
+done
+# FLOW-82: git-flow's shared branch
+table ask 'guard:push-default' <<'EOF'
+git push origin develop
+git push origin HEAD:develop
+EOF
+table pass '' <<'EOF'
+git push origin feature/develop
+git push origin develop-x
+EOF
+
 [ $fail -eq 0 ] && echo "guard: all passed (shard $shard, $case_no cases in all)"
 exit $fail
