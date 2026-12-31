@@ -93,4 +93,4 @@ Stop after the report and the question. After approval, apply exactly the approv
 - Overwrite an existing doc wholesale; edit only the approved lines.
 - Commit, push, or open a pull request.
 - Invent evidence for a mistake item or a drift finding.
-- Read session transcripts or files outside the repository, except the plugin's own `project-template/`.
+- Read session transcripts or files outside the repository, except the plugin's own `project-template/` and the plugin files this skill links, such as project-init's `references/template-items.md`.

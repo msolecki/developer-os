@@ -103,8 +103,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   depend on an earlier answer (RULES-03).
 - pr-cycle reuses a passing review of the same head and asks nothing when nothing is open, and open-pr offers
   merge-when-green first after a passing review (FLOW-86).
-- merge-when-green says before the CI wait that the guard asks once more at the merge, and can offer auto-merge
-  (FLOW-92).
+- merge-when-green says before the CI wait that the guard asks once more at the merge, and can offer auto-merge,
+  which it turns off again when it stops, a reviewer requests changes or the head moves (FLOW-92).
 - fix-pr asks once for the edits and their commits (D38 amended) (FLOW-93).
 - bug-triage fixes the bug and adds its regression test when you asked for a fix and the cause is demonstrated
   (SKILLS-48).
@@ -360,8 +360,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - pr-cycle, fix-pr, code-review and bug-triage decide whether the repository is trusted before they run anything, as
   open-pr does. In someone else's repository each names the commands it would run and waits for your yes; your own
   project gets no new question (SEC-42).
-- In a repository that is not trusted, open-pr, pr-cycle, fix-pr, code-review and bug-triage name the hook, filter and
-  merge programs of its git config and wait for your yes before a git command can start one; parallel-lanes does the
+- In a repository that is not trusted, open-pr, pr-cycle, fix-pr, code-review and bug-triage name the programs its
+  git config names and wait for your yes before a git command can start one; parallel-lanes does the
   same, and names the fsmonitor, diff and gpg programs too (`lanes.py programs`). parallel-lanes' script,
   session-retro's state check and docs-sync's moved-reference probe no longer let git fetch lazily in a partial clone
   (SEC-38).
@@ -401,7 +401,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (HOOKS-34).
 - The session-start notices no longer download cloud-only inbox notes of a vault on iCloud or Dropbox, and their inbox
   scan stops after 2 s (HOOKS-35).
-- brain-setup and brain-import-memory no longer write to a `CLAUDE_CONFIG_DIR` inside the repository, and brain-setup
+- brain-setup and brain-import-memory no longer write to a `CLAUDE_CONFIG_DIR` inside the repository or one that does not
+  exist, and brain-setup
   no longer counts a `status:` line in a note's body as a promoted note (BRAIN-36).
 - A merge into an inbox note renews its expiry, so the merged text does not expire on the old date, and an approved
   note is not merged into an unreviewed one (BRAIN-37).
@@ -417,7 +418,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - implement-backlog no longer takes the template's `EXAMPLE-01` item as work; it names it once as residue to delete
   (FLOW-91).
 - audit-to-backlog's Workflow variant saves its whole result before the `Check`s run, so a compaction before the merge
-  no longer starts every reviewer again (WF-20).
+  no longer starts every reviewer again (WF-20). A resume from that file shows every command of its `Check`s and runs
+  them only on your yes (SEC-04).
 - Only a parallel agent that writes files gets its own worktree, so a reviewer of uncommitted changes sees them
   (RULES-04).
 - The core rules no longer tell the session to commit what a subagent left uncommitted; it reviews it, and commits

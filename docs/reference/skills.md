@@ -168,6 +168,8 @@ standard.
 - **Applying:** approved documentation items that span more than three docs without uncommitted changes
   may go to the `docs-writer` agent, while `.gitignore` and instruction-file items are applied by the
   session itself; any new file or hunk no approved item covers is listed and kept only on a yes.
+- **Never:** it reads no session transcript and no file outside the repository, except the plugin's own project
+  template and the plugin files the skill links.
 
 ### instruction-review
 
@@ -201,7 +203,8 @@ first dispatch it writes the decision as `Trusted: yes` or `Trusted: no` in its 
 compaction a missing line, or a state file that came with the repository, means not trusted. Each
 perspective's report is written to `docs/plans/.devos-audit/<date>/` (never committed), and a resumed run dispatches
 only the missing ones; the Workflow variant saves its whole result there as `result.json` before the Checks run, and a
-resume with one that is your own starts no reviewer. A state or report file that git tracks, or one that a symlink, a submodule or a look-alike name brought in, resumes nothing and
+resume with one that is your own starts no reviewer, shows you every command of its Checks and runs them only on your
+yes (without it they are reported as not run). A state or report file that git tracks, or one that a symlink, a submodule or a look-alike name brought in, resumes nothing and
 replaces no reviewer: it is reported, the perspective is dispatched as in a fresh run, and the new reports go to a
 directory git tracks nothing in. Every finding needs `file:line`, current-code
 evidence, a fix, a `Done when` and a runnable `Check` (a negated grep paired with `test -f`, no
@@ -280,7 +283,8 @@ and plan-status follow too); run directories and `.devos-state.md` stay in the c
 
 - **Trust check:** it first decides whether the repository is trusted
   ([the shared rule](../../plugin/skills/open-pr/references/repository-trust.md)); in one that is not, every head is
-  untrusted and one question names the checks, the git hooks and the programs of the git config. Otherwise the head is
+  untrusted and one question names the checks, the git hooks and the programs of the git config; without a yes it stops
+  when the config names a program, else it fetches the PR's pull ref with hooks off and reviews that diff only. Otherwise the head is
   untrusted when it is a fork or its author is not an owner, member or
   collaborator, or either read of its author or head fails; an untrusted head is fetched, not checked out, until you say yes.
   The base and pull refs come from the base repository's remote, which in a fork's clone is not `origin`.
@@ -300,8 +304,8 @@ and plan-status follow too); run directories and `.devos-state.md` stay in the c
 - **Review:** code-review on the branch's diff against the base, local commits the PR does not show included (they
   are named in the questions), or a passing review of the same head from this session reused; the conflict resolutions
   sent to `code-reviewer`; and the
-  unresolved review threads rated P0–P3, those from non-collaborators marked. Without findings it asks nothing, and with
-  nothing to push it skips the suite, the fix review and the push. Fix commits are reviewed again before the push (at most two
+  unresolved review threads rated P0–P3, those from non-collaborators marked. Without findings it asks nothing, and only
+  when nothing at all is unpushed, its own merge commits included, it skips the suite, the fix review and the push. Fix commits are reviewed again before the push (at most two
   rounds). A `COMMENT` from a blocked reviewer is not a review: one retry, then it stops before the
   push.
 - **Checks:** the fast check before each fix commit, the full suite once before the push; its repairs are committed
@@ -327,7 +331,8 @@ and plan-status follow too); run directories and `.devos-state.md` stay in the c
   PR of a batch; `UNSTABLE` with every check passed or skipped stops it and names the failing or pending status.
   Before the wait it says that the guard asks once more at `gh pr merge` and names the quiet entry `gh-pr-merge`; for a
   single PR in a repository with auto-merge on and every check required it also offers `gh pr merge --auto`, taken only
-  on a yes.
+  on a yes and turned off (`--disable-auto`) on every stop, on a requested change and when the head moves. When GitHub
+  merged another head than the pinned one, the report names it with its commits.
 - **Requested changes:** the reviewers are named and you are asked whether to merge anyway, also when the request asked
   for the merge.
 - **Merge:** only with every check green and a `CLEAN` or `HAS_HOOKS` merge state, with a merge commit (or the
@@ -415,10 +420,11 @@ subject, and a branch or remote name outside the safe pattern of
 commit or the push is final; it never merges the PR. It decides trust before anything else
 ([the shared rule](../../plugin/skills/open-pr/references/repository-trust.md)): your own project
 gets no new question, while in a repository that is not trusted it asks before the fast check, the full suite and the
-commit and push hooks, naming their commands and the hook, filter and merge programs of the git config, stops without
+commit and push hooks, naming their commands and the programs its git config names, stops without
 a yes, creates the branch with hooks off, and gives code-review
 the `Untrusted repository` line. After a passing review, with the branch not behind the base, it offers merge-when-green
-first and pr-cycle only for open P2 or P3 findings; otherwise pr-cycle first.
+first and pr-cycle only for open P2 or P3 findings; otherwise pr-cycle first. Without a PR (no working `gh`) it offers
+no merge-when-green and names the compare URL.
 
 ### Which PR skill
 
@@ -862,7 +868,7 @@ or not (connect, only after you agree); in connect mode adds only missing folder
 template, `.gitignore` lines and `types.json` keys, never overwriting a file. Shows the
 `Brain vault:` line, the `additionalDirectories` change and, after a separate yes,
 `"autoMemoryEnabled": false` as one diff, only once the vault holds a promoted note (D24 amended 2026-12-09), and says the optional `brain_vault` plugin option wins over the line; merges absent `.obsidian/types.json` keys after approval;
-then smoke-tests with brain-search, passing it the vault path. A `CLAUDE_CONFIG_DIR` inside the current repository is
+then smoke-tests with brain-search, passing it the vault path. A `CLAUDE_CONFIG_DIR` inside the current repository, or one that does not exist, is
 ignored (`~/.claude` is edited instead), and a note counts as promoted by its frontmatter `status` only. Inside a git repository it proposes a `Vault project slug:` line for `_Context.md` at the git root (the main checkout's in a worktree) and writes it after a yes; without it the note-index hook stays silent there. When the vault is not in a git work tree it offers
 `git init` as a yes/no with the config diff; a new vault gets an initial commit, a connected vault only the
 `.gitignore` lines.
@@ -897,7 +903,7 @@ it is named as a possible duplicate and only B or C is offered for it. A superse
 in its `superseded_by` is offered instead; an archived note offers only B or C. When the vault is a git work tree it commits
 the note alone with `vault_commit.py` (`git commit --only`), so files already staged stay staged and out of the
 commit; brain-review, brain-garden, brain-compile, brain-import-memory and brain-project-refresh commit their changed
-vault paths the same way. Without a vault it writes no note: the request goes to auto memory when that is on, or is
+vault paths the same way. With no path configured it asks once and waits. When you have no vault or give no path (or nobody can answer, in a headless run) it writes no note: the request goes to auto memory when that is on, or is
 offered as a `CLAUDE.md` line written only after a yes, and brain-setup is named.
 
 ### brain-review
@@ -975,7 +981,7 @@ summary or status that no longer fits). A note of the slug whose `refs:` file ch
 `verified` date (checked with `git -C <repository root>`, so the working directory does not matter) is listed under Verify, with a `Changed refs` count; the skill does not edit it. A drifted code fact is usually replaced by a link to the
 repository doc, since the hub keeps only what outlives the repository. A claim it cannot check is
 listed as unchecked, not changed. Applied edits set `updated` to today, except link, marker and frontmatter edits alone in a
-hub that has `verified` (a rewritten `summary` is a claim, so it does raise `updated`). The hub text passes brain-capture's secret scan before it is written. A hub still `status: inbox` also gets `expires:` 30 days ahead, or an old draft would stay expired. An applied
+hub that has `verified` (a rewritten `summary` is a claim, so it does raise `updated`). The hub text passes brain-capture's secret scan before it is written or moved. A hub still `status: inbox` also gets `expires:` 30 days ahead, or an old draft would stay expired. An applied
 `archived` status moves the hub to `_archive/` (after the name and same-name checks) and commits both paths.
 
 ### brain-import-memory
