@@ -66,7 +66,10 @@ HOOK_ENV_DROP = {"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
 SESSION = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
 FINAL = ("DONE", "REVIEW", "BLOCKED")
 START = 'p=${1}; shift; claude -p "$@" < "$p"; echo "EXIT=$?"'
-CONTINUE = 'echo "Continue the task; your final report is not written yet." | claude -p "$@"; echo "EXIT=$?"'
+CONTINUE = 'm=${1}; shift; echo "$m" | claude -p "$@"; echo "EXIT=$?"'
+CONTINUE_TEXT = "Continue the task; your final report is not written yet."
+UNBLOCKED_TEXT = ("The user has dealt with what you reported: the block was lifted. Your old report is now %s and no longer "
+                  "counts. Continue the task and write a new report to %s.")
 WARN = "⚠"
 # Seconds a git call may take: a read answers fast, but `worktree add` or `merge` on a large repository does not, and a
 # kill half-way leaves a half-made worktree or merge.
@@ -730,10 +733,23 @@ def resume(run, name, flag=""):
         fail("%s: no worktree at %s" % (name, tree))
     if not own_gitdir(tree, root):
         fail("%s: worktree .git file changed; do not resume it, inspect the worktree" % name)
+    text = CONTINUE_TEXT
+    if state == "unblock":
+        # Set aside, not deleted: it holds what the lane asked for. Left in place, status would show the old block again.
+        reports = os.path.join(tree, rel)
+        report, n = "REPORT-%s.md" % name, 1
+        while os.path.lexists(os.path.join(reports, "REPORT-%s.unblocked-%d.md" % (name, n))):
+            n += 1
+        old = "REPORT-%s.unblocked-%d.md" % (name, n)
+        try:
+            os.rename(os.path.join(reports, report), os.path.join(reports, old))
+        except OSError as e:
+            fail("%s: cannot set its old report aside: %s" % (name, e))
+        text = UNBLOCKED_TEXT % (old, report)
     log = os.path.join(run, "log-%s.txt" % name)
     with open_private(log, "a", encoding="utf-8") as f:
         f.write("--- resumed %s\n" % time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
-    pid = spawn(CONTINUE, ["--resume", sid] + lane_args(cfg, lane), tree, log, "ab")
+    pid = spawn(CONTINUE, [text, "--resume", sid] + lane_args(cfg, lane), tree, log, "ab")
     with open(os.path.join(run, "pids.txt"), "a", encoding="utf-8") as f:
         f.write("%s %d %s\n" % (name, pid, sid))
     print("%s %d %s" % (name, pid, sid))

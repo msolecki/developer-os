@@ -62,7 +62,7 @@ mkdir -p "$STUB" "$T/bin"
 cat > "$T/bin/claude" <<'SH'
 #!/bin/sh
 lane=$(basename "$PWD")
-cat > /dev/null
+cat > "$STUB/stdin-$lane"
 # Its own PID and its child's, so the test finds them without `ps`, which a sandbox may deny.
 echo "$$" > "$STUB/pid-$lane"
 printf '%s\n' "$@" > "$STUB/args-$lane"
@@ -604,6 +604,18 @@ l resume "$R" a --unblocked > /dev/null 2>&1
 expect "a BLOCKED lane resumes with --unblocked (LANES-14)" 0 $?
 settle
 expect "the resumed BLOCKED lane has a second pids.txt line (LANES-14)" 2 "$(grep -c '^a ' "$R/pids.txt")"
+# LANES-31: the resumed lane is told that the block was lifted, and its old report no longer speaks for it.
+has "the lane is told that the block was lifted (LANES-31)" "the block was lifted" "$(cat "$STUB/stdin-a")"
+has "the lane is told where its old report is (LANES-31)" "REPORT-a.unblocked-1.md" "$(cat "$STUB/stdin-a")"
+expect "the old report is kept under that name (LANES-31)" "BLOCKED" \
+  "$(head -1 "$repo/.worktrees/run/a/docs/plans/lanes/run/REPORT-a.unblocked-1.md" 2>/dev/null)"
+out=$(l status "$R")
+hasnt "status no longer shows the old block (LANES-31)" "BLOCKED" "$out"
+has "a lane cut off again after it is resumable without the flag (LANES-31)" "Resumable: a" "$out"
+l resume "$R" a > /dev/null 2>&1
+expect "it resumes without the flag (LANES-31)" 0 $?
+settle
+hasnt "an ordinary resume claims no lifted block (LANES-31)" "the block was lifted" "$(cat "$STUB/stdin-a")"
 printf 'REVIEW\n' > "$repo/.worktrees/run/a/docs/plans/lanes/run/REPORT-a.md"
 l resume "$R" a > /dev/null 2>&1
 expect "a REVIEW lane without the flag is refused (LANES-14)" 1 $?
