@@ -328,7 +328,8 @@ and plan-status follow too); run directories and `.devos-state.md` stay in the c
   PR of a batch; `UNSTABLE` with every check passed or skipped stops it and names the failing or pending status.
   Before the wait it says that the guard asks once more at `gh pr merge` and names the quiet entry `gh-pr-merge`; for a
   single PR in a repository with auto-merge on and every check required it also offers `gh pr merge --auto`, taken only
-  on a yes.
+  on a yes and turned off (`--disable-auto`) on every stop, on a requested change and when the head moves. When GitHub
+  merged another head than the pinned one, the report names it with its commits.
 - **Requested changes:** the reviewers are named and you are asked whether to merge anyway, also when the request asked
   for the merge.
 - **Merge:** only with every check green and a `CLEAN` or `HAS_HOOKS` merge state, with a merge commit (or the

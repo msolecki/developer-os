@@ -1266,7 +1266,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   changes, also when the request asked for the merge, because GitHub reports `CLEAN` without a required-review rule.
   Before the CI wait it says that the guard asks once more at `gh pr merge` and names the quiet entry `gh-pr-merge`. For
   a single PR in a repository with auto-merge on and every check required it offers `gh pr merge --auto`, saying that
-  GitHub then also merges a commit pushed later; it is taken only on a yes.
+  GitHub then also merges a commit pushed later; it is taken only on a yes. The skill turns it off
+  (`gh pr merge --disable-auto`) on every stop, on a requested change and when the head moves, and reports a merged head
+  other than the pinned one with its commits.
 
 ## D32. The skills pass a static security scan in the check
 

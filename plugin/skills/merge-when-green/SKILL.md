@@ -18,7 +18,9 @@ Resolve the base repository, its remote and the push remote by the **Base reposi
 
 ## 2. Wait for CI
 
-Before the wait, tell the user that the guard asks once more at `gh pr merge`, after CI, so a green PR waits for them; the entry `gh-pr-merge` under `quiet` in the user-level `developer-os-guard.json` turns that ask off (theirs to add). For a single PR, when `gh api repos/{owner}/{repo} --jq .allow_auto_merge` prints `true` and `gh pr checks <n> --required --json name` lists every check of the PR, also offer to answer the guard now: `gh pr merge <n> --auto --<method> --match-head-commit <headRefOid>` (method as in step 3), after which GitHub merges by itself once the checks pass, a commit pushed later included. Take it only on a yes; then wait as below, and when `gh pr view <n> --json state,headRefOid` reads `MERGED`, that head is the pinned one and step 4 follows. Do not hold the wait for an answer.
+Before the wait, tell the user that the guard asks once more at `gh pr merge`, after CI, so a green PR waits for them; the entry `gh-pr-merge` under `quiet` in the user-level `developer-os-guard.json` turns that ask off (theirs to add). For a single PR, when `gh api repos/{owner}/{repo} --jq .allow_auto_merge` prints `true` and `gh pr checks <n> --required --json name` lists every check of the PR, also offer to answer the guard now: `gh pr merge <n> --auto --<method> --match-head-commit <headRefOid>` (method as in step 3), after which GitHub merges by itself once the checks pass, a commit pushed later included. Take it only on a yes, then wait as below. Do not hold the wait for an answer.
+
+**Auto-merge off.** Once `--auto` is on, run `gh pr merge <n> --disable-auto` before anything else on every stop for that PR, the user ending the run included, when a reviewer requests changes and when the head moves; turn it on again only on a new yes, pinned to the head it names. After each wait, and after that command, read `gh pr view <n> --json state,headRefOid`. When the command failed or was refused and the PR is still open, say under Needs you that auto-merge is still on, with the command. When the state is `MERGED`, step 4 follows with the merged head as the pinned one; when that head is not the one the yes named, report it with the commits after that one (`gh pr view <n> --json commits`) and their authors, under Needs you: nobody was asked about them.
 
 Run `gh pr checks <n> --watch --interval 30` as a background task and wait for its notification; do not poll. The watch is only the wait, never the verdict: then read `gh pr checks <n> --json name,bucket` and `gh pr view <n> --json mergeable,mergeStateStatus,reviewDecision,reviews,headRefOid`, and apply **Requested changes** (step 1) before the bullets. Right after a push the list can be empty or show the previous head's run; read it again after about a minute (a background wait, never a foreground `sleep`).
 
@@ -50,16 +52,16 @@ Protected branches: never delete the default or integration branch, the PR's bas
 
 ## 5. Report
 
-A Done / Not done / Needs you block: per PR its merge commit SHA, the method and the checks that passed; what was deleted (worktrees, local and remote branches); the base branch's new HEAD; for a PR that stopped, why and what the user decides.
+A Done / Not done / Needs you block: per PR its merge commit SHA, the method and the checks that passed; what was deleted (worktrees, local and remote branches); the base branch's new HEAD; a merged head other than the pinned one, with its commits; for a PR that stopped, why, what the user decides and, when `--auto` was on, that it is off.
 
 ## Stop point
 
-After the report. A PR that stopped (a red, pending or missing check, a blocked, unstable or unknown merge state, a conflict, requested changes, a declined merge) waits for the user with the reason.
+After the report. A PR that stopped (a red, pending or missing check, a blocked, unstable or unknown merge state, a conflict, requested changes, a declined merge) waits for the user with the reason, its auto-merge turned off.
 
 ## Never
 
 - Merge with a red, pending or missing check, or a `mergeStateStatus` other than `CLEAN` or `HAS_HOOKS`, unless the user says so for that PR at that point.
-- Merge a PR with requested changes, or turn auto-merge on, without the user's yes to that question; the request to merge is not that yes.
+- Merge a PR with requested changes, or turn auto-merge on, without the user's yes to that question; the request to merge is not that yes. Leave auto-merge on after a stop, a requested change or a moved head.
 - Merge a head other than the one whose checks were green, or use `--admin` past a required check or review.
 - Push to the base branch, force-push, or deploy anything after the merge.
 - Re-run a failing check until it passes instead of finding its cause.

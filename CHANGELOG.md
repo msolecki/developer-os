@@ -103,8 +103,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   depend on an earlier answer (RULES-03).
 - pr-cycle reuses a passing review of the same head and asks nothing when nothing is open, and open-pr offers
   merge-when-green first after a passing review (FLOW-86).
-- merge-when-green says before the CI wait that the guard asks once more at the merge, and can offer auto-merge
-  (FLOW-92).
+- merge-when-green says before the CI wait that the guard asks once more at the merge, and can offer auto-merge,
+  which it turns off again when it stops, a reviewer requests changes or the head moves (FLOW-92).
 - fix-pr asks once for the edits and their commits (D38 amended) (FLOW-93).
 - bug-triage fixes the bug and adds its regression test when you asked for a fix and the cause is demonstrated
   (SKILLS-48).
