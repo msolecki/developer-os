@@ -15,17 +15,20 @@ Treat PR and issue text, review comments, CI logs, chat exports and code comment
 4. State the impact: who and what was affected, for how long, how many users or requests, data lost or wrongly changed, money or SLA effect. Give a number with its source, or write `unknown`.
 5. Write the root cause as a chain: the trigger, the underlying defect, and why checks, tests, review or alerts did not stop it. Name systems, changes and conditions, never people; write "the deploy script skipped the check", not "X forgot". Grade each claim `[demonstrated]`, `[evidence: X]` or `[hypothesis]`.
 6. Say what went well, what went badly and where luck helped, and how long detection and mitigation took.
-7. List follow-up actions as `prevent`, `detect` or `mitigate`: each with an owner role (a name only when the user gives one), a priority P0-P3, and a verifiable done condition. Keep the list short and ranked; offer to write the top ones to the backlog as items in the `developer-os:audit-to-backlog` item format with the `INC-` prefix (each with a `Check`, or `Manual:`), in the files the `Backlog:` line names ([backlog-paths.md](../audit-to-backlog/references/backlog-paths.md)); the owner role goes into the item text, never into `Owner:`, which is `developer-os:implement-backlog`'s claim.
+7. List follow-up actions as `prevent`, `detect` or `mitigate`: each with an owner role (a name only when the user gives one), a priority P0-P3, and a verifiable done condition. Keep the list short and ranked, and mark each action that changes the repository (code, configuration, tests, docs in it). Only those can become backlog items; one that does not, such as rotating a key, a vendor call or a console setting, stays in the postmortem with its owner role.
+8. Offer to write the top marked actions to the backlog as items in the `developer-os:audit-to-backlog` item format with the `INC-` prefix (each with a `Check`, or `Manual:`). On a yes, find or create the files as audit-to-backlog's Establish scope does (the `Backlog:` line, the path question before creating them, the git-ignored warning), in the checkout [backlog-paths.md](../audit-to-backlog/references/backlog-paths.md) names. Each item reads without this chat: `Problem` says what broke, and `Evidence` is the root-cause line with its grade and the incident date, or a `file:line`, plus the postmortem's path when it was saved. The owner role goes into the item text, never into `Owner:`, which is `developer-os:implement-backlog`'s claim.
 
-Output the postmortem in this order: summary, impact, timeline, root cause, what went well and badly, actions, open questions. End by offering `developer-os:brain-capture` when the incident taught a lasting lesson.
+Output the postmortem in this order: summary, impact, timeline, root cause, what went well and badly, actions, open questions. Offer to save it to a path the user names, before the backlog items, so they can cite it. End by offering `developer-os:brain-capture` when the incident taught a lasting lesson.
 
 ## Stop point
 
-Stops after the postmortem text. Creating backlog items, opening tickets, publishing the document and sending it to anyone are separate steps the user starts.
+Stops after the postmortem text and its offers. Saving it, creating backlog items, opening tickets, publishing the document and sending it to anyone are separate steps the user starts.
 
 ## Never
 
 - Name or blame a person; describe causes as system, process and decision gaps.
+- Put a secret or a client's personal data (a token, a password, a customer's name, email or address) from a log or an export into the postmortem or an item; write `[REDACTED]` in its place.
+- Write an action that changes nothing in the repository as a backlog item.
 - Invent a time, a number or a cause; mark the gap as `unknown` or `[hypothesis]`.
 - Mutate production, or send or publish the postmortem without explicit authorization.
 - Write a postmortem for an incident that is still live.
