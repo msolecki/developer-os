@@ -29,7 +29,7 @@ Run the requested perspectives in parallel:
 |---|---|
 | security | `developer-os:security-auditor` |
 | performance | `developer-os:performance-engineer` |
-| tests | `developer-os:code-reviewer` with a testing brief (coverage gaps, weak assertions and missing regression tests, against `developer-os:testing-conventions`); it writes nothing |
+| tests | `developer-os:qa-expert`, for coverage gaps, weak assertions and missing regression tests; it can write, so its brief says: "This is an assessment only: write, edit and delete no file, tests included." |
 | correctness | `developer-os:code-reviewer` |
 | data (migrations, schema, queries; skip without a database) | `developer-os:database-reviewer` |
 | infra (IaC and CI workflows; skip without either) | `developer-os:infra-reviewer` |
@@ -38,7 +38,7 @@ Run the requested perspectives in parallel:
 | ui (skip without a user interface) | `developer-os:frontend-reviewer` |
 | a11y (skip without a user interface) | `developer-os:frontend-reviewer` |
 
-Brief one reviewer once for the perspectives it shares (types with arch, ui with a11y), naming each perspective, and keep a separate report section per perspective; tests and correctness stay two separate `developer-os:code-reviewer` dispatches. Model options: reviewer model `${user_config.reviewer_model}`, verifier model `${user_config.verifier_model}`. A value that is a model name is passed as the `model` of each `developer-os:code-reviewer` dispatch (reviewer) and of each verifier below that does not take `opus` (verifier); empty, or text that still starts with a dollar sign and a brace, means unset: pass no `model`. When a dispatch with a configured model fails because that model is unavailable, dispatch once more without `model` and tell the user which model was unavailable. When performance and data both run, the performance brief says the data pass runs too. Never send a perspective to a general-purpose agent: it runs on the session's model with no review contract.
+Brief one reviewer once for the perspectives it shares (types with arch, ui with a11y), naming each perspective, and keep a separate report section per perspective. Model options: reviewer model `${user_config.reviewer_model}`, verifier model `${user_config.verifier_model}`. A value that is a model name is passed as the `model` of each `developer-os:code-reviewer` dispatch (reviewer) and of each verifier below that does not take `opus` (verifier); empty, or text that still starts with a dollar sign and a brace, means unset: pass no `model`. When a dispatch with a configured model fails because that model is unavailable, dispatch once more without `model` and tell the user which model was unavailable. When performance and data both run, the performance brief says the data pass runs too. Never send a perspective to a general-purpose agent: it runs on the session's model with no review contract.
 
 Give each reviewer the objective, an explicit scope (directories or a file list), constraints, stack, output format, a `Not read:` line listing the in-scope paths it did not open, and the cap: every P0 and P1, plus at most 15 P2/P3 findings ordered by impact, and the impact rubric: KEEP a finding that changes behavior, data, security or a measured cost; DROP style, comment wording, a refactor wish, an unused constant and unmeasured performance, however true. Fewer findings beat a filled quota. Name in the brief the conventions skills the files call for, as `developer-os:code-review` Rate findings lists them ("load X with the Skill tool").
 

@@ -39,8 +39,8 @@ const GROUPS = [
   { key: 'security', agentType: 'developer-os:security-auditor', perspectives: ['security'] },
   { key: 'correctness', agentType: 'developer-os:code-reviewer', perspectives: ['correctness'] },
   {
-    key: 'tests', agentType: 'developer-os:code-reviewer', perspectives: ['tests'],
-    extra: 'This is a testing brief: coverage gaps, weak assertions and missing regression tests, against developer-os:testing-conventions (load it with the Skill tool). Write nothing.',
+    key: 'tests', agentType: 'developer-os:qa-expert', perspectives: ['tests'],
+    extra: 'This is an assessment only: write, edit and delete no file, tests included. Report coverage gaps, weak assertions and missing regression tests, against developer-os:testing-conventions (load it with the Skill tool when it is not in your context).',
   },
   { key: 'performance', agentType: 'developer-os:performance-engineer', perspectives: ['performance'] },
   { key: 'data', agentType: 'developer-os:database-reviewer', perspectives: ['data'] },

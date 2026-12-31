@@ -717,7 +717,17 @@ process.exitCode = 1
     const bad = calls.filter(c => /^review:/.test(c.opts.label))
       .filter(c => ('model' in c.opts) !== (c.opts.agentType === 'developer-os:code-reviewer'))
     eq(bad.map(c => [c.opts.label, c.opts.model || null]), [], 'dispatches with the wrong model')
-    eq(calls.filter(c => c.opts.model === 'haiku').map(c => c.opts.label).sort(), ['review:correctness', 'review:tests'], 'on the configured model')
+    eq(calls.filter(c => c.opts.model === 'haiku').map(c => c.opts.label).sort(), ['review:correctness'], 'on the configured model')
+  })
+
+  // AGENT-07: qa-expert has Write and Edit, so its brief must forbid them.
+  await t('the tests pass goes to qa-expert with a brief that forbids writing, in the script and in the skill', async () => {
+    const { calls } = await run({ perspectives: ['tests'], trusted: true }, { review: () => report('tests', []) })
+    const review = calls.find(c => c.opts.label === 'review:tests')
+    eq(review.opts.agentType, 'developer-os:qa-expert', 'agent type')
+    if (!/assessment only[^\n]*write[^\n]*no file[^\n]*tests included/.test(review.brief)) throw new Error('the brief does not forbid writing: ' + review.brief)
+    const skill = fs.readFileSync(process.argv[2].replace(/audit\.js$/, 'SKILL.md'), 'utf8')
+    if (!/^\| tests \| `developer-os:qa-expert`[^\n]*assessment only[^\n]*no file[^\n]*tests included/m.test(skill)) throw new Error('the reviewer table of SKILL.md differs')
   })
 
   await t('a reviewer retry that also fails leaves its perspective in notCovered and keeps the other reports', async () => {
