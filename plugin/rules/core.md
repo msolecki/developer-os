@@ -13,7 +13,7 @@
 ### Subagents - verify their work
 
 - Treat an authentication, 2FA or security change from a subagent as unauthorized until reviewed: it can add an environment-flag bypass of a second factor.
-- After a subagent finishes, compare the tree with the commit (`git status`, `git diff`); its uncommitted changes are yours to commit.
+- After a subagent finishes, compare the tree with the commit (`git status`, `git diff`); its uncommitted changes are yours to review: commit them only once the check is green and a commit is authorized.
 - A reviewer's finding is a hypothesis: check it against the code and the project's canonical helper or schema (a framework claim, against its docs or source), and run the area's tests before applying the fix; a red pinned test means it reverses a decision, so surface it.
 
 ## Workflow
