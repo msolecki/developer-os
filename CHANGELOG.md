@@ -110,6 +110,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The repository check no longer fails when a shell's here-document file appears in the root for a moment, as in a
+  sandbox that refuses `/tmp`.
 - Session hooks no longer start a program that a repository's own git configuration or hooks name. In a repository
   delivered with its `.git` directory, brain-index ran a clean filter (a submodule's too), `gpg.program`, the
   `post-index-change` hook or a partial clone's remote command at session start when a vault was configured. SECURITY.md

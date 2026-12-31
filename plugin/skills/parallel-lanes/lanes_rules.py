@@ -298,7 +298,7 @@ def validate(cfg, screen=True):
         if not (number(lane.get("budget_usd")) and lane["budget_usd"] > 0):
             errors.append("%s: budget_usd is required: a positive number of US dollars, there is no default" % name)
         if "model" in lane and not (isinstance(lane["model"], str) and re.fullmatch(MODEL, lane["model"])):
-            errors.append("%s: model is not a model alias or id such as sonnet or claude-sonnet-5-5" % name)
+            errors.append("%s: model is not a model alias or id such as sonnet or claude-sonnet-5-6" % name)
         errors += command_problems(name, "fast_check", lane.get("fast_check"), screen)
         if "check" in lane:
             errors += command_problems(name, "check", lane["check"])
