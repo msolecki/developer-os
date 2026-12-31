@@ -140,6 +140,21 @@ for kind in svg mermaid fence; do
     echo "ok   the refused $kind page is untouched" || { echo "FAIL the refused $kind page changed" >&2; failed=1; }
 done
 
+# An id the renderer does not write, such as a glossary row's, is a link target that regenerating would drop. An id
+# it does write (a heading, the chrome's <main>) is not.
+printf -- '---\nstatus: current\nowner: t\nlast-verified: 2026-01-02\n---\n\n# Terms\n\n| Term | Meaning |\n|---|---|\n| Skill | A thing |\n' > "$T/docs/reference/terms.md"
+terms="$T/site/docs/reference/terms.html"
+cp "$T/site/docs/reference/old.html" "$terms"
+python3 "$page" --root "$T" docs/reference/terms.md >/dev/null 2>&1 && python3 "$page" --root "$T" docs/reference/terms.md >/dev/null 2>&1 &&
+  echo "ok   a page holding only rendered ids is regenerated" || { echo "FAIL a page holding only rendered ids is regenerated" >&2; failed=1; }
+sed 's|<tr><td>Skill</td>|<tr id="skill"><td>Skill</td>|' "$terms" > "$T/x" && mv "$T/x" "$terms"
+has "setup: the row has its id" "$terms" '<tr id="skill">'
+before=$(cat "$terms")
+out=$(python3 "$page" --root "$T" docs/reference/terms.md 2>&1) &&
+  { echo "FAIL a row id is refused" >&2; failed=1; } || echo "ok   a row id is refused"
+case $out in *'id="skill"'*"by hand"*) echo "ok   the id refusal names it and says to edit by hand" ;; *) echo "FAIL the id refusal: $out" >&2; failed=1 ;; esac
+[ "$before" = "$(cat "$terms")" ] && echo "ok   the page with a row id is untouched" || { echo "FAIL the page with a row id changed" >&2; failed=1; }
+
 cp "$T/docs/reference/old.md" "$T/docs/reference/missing.md"
 python3 "$page" --root "$T" docs/reference/missing.md "Missing." >/dev/null 2>&1 &&
   { echo "FAIL a page missing from NAV fails" >&2; failed=1; } || echo "ok   a page missing from NAV fails"
