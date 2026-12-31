@@ -133,7 +133,9 @@ gg "$W" commit -q --allow-empty -m staging-work
 gg "$W" checkout -q development
 gg "$W" merge -q --no-ff staging -m merge-staging
 gg "$W" push -q origin development
-for b in trunk master develop dev; do gg "$W" branch "$b"; done
+for b in master develop dev; do done_branch "$W" "$b"; done
+gg "$W" push -q origin development
+gg "$W" branch trunk
 gg "$W" push -q origin trunk
 gg "$W" remote set-head origin trunk
 # Sorted: where git lists a branch another worktree holds differs between versions.
@@ -143,6 +145,9 @@ expect "the merged section leaves out the default, integration and protected bra
   staging
 # merged into origin/development
 + merged-one" "$(merged)"
+for b in master develop dev; do
+  expect "a merged $b stays protected" "0" "$(merged | grep -c "^  $b\$")"
+done
 printf 'Integration branch: `ghost`\n' > "$W/AGENTS.md"
 expect "a named integration branch absent from origin is left out too" "  feat-done
   staging
@@ -365,5 +370,25 @@ m.git(sys.argv[2], "log", "-1")' "$R/plugin/skills/$script.py" "$G"
   expect "$script.py's git starts no signature program" "" "$([ -e "$T/gpg-ran" ] && echo started)"
   rm -f "$T/gpg-ran"
 done
+
+# A partial clone's lazy fetch starts the program the repository's config names for the remote.
+for script in session-retro/state docs-sync/moved_refs; do
+  got=$(env -u GIT_NO_LAZY_FETCH -u GIT_ALLOW_PROTOCOL python3 -I -c 'import importlib.util, sys
+s = importlib.util.spec_from_file_location("m", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+r = m.git(sys.argv[2], "-c", "alias.showenv=!env", "showenv")
+print(r[1] if isinstance(r, tuple) else r.stdout)' "$R/plugin/skills/$script.py" "$G" |
+    grep -E '^GIT_(NO_LAZY_FETCH|ALLOW_PROTOCOL)=' | LC_ALL=C sort)
+  expect "$script.py's git fetches nothing and allows no protocol" "GIT_ALLOW_PROTOCOL=
+GIT_NO_LAZY_FETCH=1" "$got"
+done
+
+# A branch that was never pushed has no upstream: its commits that no remote has are still unpushed.
+git init -q -b feat "$T/np"
+gg "$T/np" commit -q --allow-empty -m pushed
+gg "$T/np" update-ref refs/remotes/origin/main HEAD
+unpushed() { python3 -I "$S" "$T/np" | sed -n '/^# unpushed/,/^# base/p' | sed -e '1d' -e '$d' | clean; }
+expect "no upstream and every commit on a remote" "none" "$(unpushed)"
+gg "$T/np" commit -q --allow-empty -m local-work
+expect "no upstream lists the commits no remote has" "SHA local-work" "$(unpushed)"
 
 exit "$failed"

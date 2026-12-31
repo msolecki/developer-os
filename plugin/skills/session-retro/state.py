@@ -23,7 +23,9 @@ def git(repo, *args):
         # The repository's config must not start a signature program or a file-system monitor.
         p = subprocess.run(["git", "-C", repo, "-c", "core.quotepath=off", "-c", "log.showSignature=false",
                             "-c", "core.fsmonitor=false", *args],
-                           capture_output=True, encoding="utf-8", errors="replace", timeout=10)
+                           capture_output=True, encoding="utf-8", errors="replace", timeout=10,
+                           # A partial clone's lazy fetch would start the program the config names for its remote.
+                           env=dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL=""))
     except (OSError, subprocess.SubprocessError) as e:
         return 1, str(e)
     return p.returncode, p.stdout.rstrip("\n")
@@ -183,8 +185,12 @@ def state(repo, base=""):
     root = top if top_code == 0 and top else repo
     section("status", git(repo, "status", "--porcelain"), "clean")
     has_upstream = git(repo, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}")[0] == 0
-    section("unpushed", git(repo, "log", "--oneline", "@{u}..") if has_upstream else (0, ""),
-            "none" if has_upstream else "no upstream")
+    # A branch never pushed has no upstream; what no remote-tracking ref holds is still unpushed.
+    compared = has_upstream or (git(repo, "rev-parse", "--verify", "-q", "HEAD")[0] == 0
+                                and bool(git(repo, "for-each-ref", "--count=1", "refs/remotes")[1]))
+    rev_range = ["@{u}.."] if has_upstream else ["HEAD", "--not", "--remotes"]
+    section("unpushed", git(repo, "log", "--oneline", *rev_range) if compared else (0, ""),
+            "none" if compared else "no upstream")
     # not --short: with a tag `origin/<name>` it prints `remotes/origin/<name>`
     code, head = git(repo, "symbolic-ref", "refs/remotes/origin/HEAD")
     head = head[len("refs/remotes/"):] if code == 0 and head.startswith("refs/remotes/") else ""
