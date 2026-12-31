@@ -572,8 +572,14 @@ mkrepo trustword
 sed 's/"max_turns": 50/"trusted": "no", &/' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
 has "a trusted that is no boolean is refused (SEC-37)" "lanes.json: trusted is not true or false" "$(l launch "$R" 2>&1)"
 
-# SEC-38: `programs` names what a repository's own git config would start, and starts none of it.
-mkrepo cfgprograms
+# SEC-38: `programs` names every key of a repository's own git config that is not known to start nothing, and starts none.
+# cfgrepo NAME: mkrepo without the two local keys it sets, which `programs` names.
+cfgrepo() {
+  mkrepo "$1"
+  git -C "$repo" config --unset commit.gpgsign
+  git -C "$repo" config --unset core.hooksPath
+}
+cfgrepo cfgprograms
 expect "a repository whose git config names no program passes (SEC-38)" "none" "$(l programs "$repo" 2>&1)"
 git -C "$repo" config filter.x.smudge "touch '$T/program-marker'; cat"
 git -C "$repo" config filter.x.clean "touch '$T/program-marker'; cat"
@@ -608,14 +614,14 @@ has "the conditional include is named with its file (SEC-38)" "includeif.gitdir:
 [ ! -e "$T/include-marker" ] && ok "naming the include starts nothing (SEC-38)" || bad "the included filter ran while the include was named"
 git -C "$repo" worktree add -q "$repo/.worktrees/probe" -b probe > /dev/null 2>&1
 [ -e "$T/include-marker" ] && ok "worktree add does run the hidden filter, so the include must be named (SEC-38)" || bad "the fixture's include hides no filter that worktree add runs"
-mkrepo cfgonbranch
+cfgrepo cfgonbranch
 printf '[filter "x"]\n\tsmudge = "touch %s; cat"\n' "'$T/onbranch-marker'" > "$repo/.git/extra.cfg"
 git -C "$repo" config 'includeIf.onbranch:lanes/.path' extra.cfg
 printf '* filter=x\n' > "$repo/.git/info/attributes"
 expect "an include for the lane branches is named (SEC-38)" "includeif.onbranch:lanes/.path = extra.cfg" "$(l programs "$repo" 2>&1)"
 [ ! -e "$T/onbranch-marker" ] && ok "naming the branch include starts nothing (SEC-38)" || bad "the included filter ran while the branch include was named"
 # A gitlink directory with its own .git has a config of its own, which `git status` in the outer repository obeys.
-mkrepo cfgnested
+cfgrepo cfgnested
 mkdir -p "$repo/dep"
 git -C "$repo/dep" init -q
 git -C "$repo/dep" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m dep
@@ -629,32 +635,108 @@ git -C "$repo" status > /dev/null 2>&1
 [ -e "$T/nested-marker" ] && ok "git status does run the nested program, so the directory must be named (SEC-38)" || bad "the fixture's nested config names no program that git status runs"
 mv "$repo/dep/.git" "$T/dep-git"
 expect "a gitlink directory without a .git is no finding (SEC-38)" "none" "$(l programs "$repo" 2>&1)"
-mkrepo cfgplaininclude
+cfgrepo cfgplaininclude
 printf '[user]\n\tname = x\n' > "$repo/.git/extra.cfg"
 git -C "$repo" config include.path extra.cfg
 expect "a plain include is named on its own (SEC-38)" "include.path = extra.cfg" "$(l programs "$repo" 2>&1)"
-# Keys beyond hook, filter and merge that start a program, set one at a time.
-mkrepo cfgkeys
+# Keys beyond hook, filter and merge, set one at a time: each that is not known to start nothing is named.
+cfgrepo cfgkeys
 keyprog() { # keyprog <name of the key as git prints it> <value>
-  git -C "$repo" config "$1" "$2"
-  expect "$1 is named (SEC-38)" "$1 = $2" "$(l programs "$repo" 2>&1)"
-  git -C "$repo" config --unset "$1"
+  git config -f "$repo/.git/config" -- "$1" "$2"
+  expect "$1 = $2 is named (SEC-38)" "$1 = $2" "$(l programs "$repo" 2>&1)"
+  git config -f "$repo/.git/config" --unset "$1"
 }
 for k in gpg.ssh.defaultkeycommand core.sshcommand core.gitproxy core.pager core.editor sequence.editor pager.log \
   credential.helper credential.https://example.com.helper remote.origin.uploadpack remote.origin.receivepack \
   remote.origin.vcs diff.external diff.d.textconv diff.d.command gpg.program \
-  core.askpass trailer.t.command trailer.t.cmd protocol.allow protocol.ext.allow; do
+  core.askpass trailer.t.command trailer.t.cmd protocol.allow protocol.ext.allow core.alternaterefscommand \
+  gc.recentobjectshook core.hookspath core.worktree alias.st no.suchkey core.fsmonitor core.untrackedcache \
+  submodule.s.branch xcore.bare core.bare.x; do
   keyprog "$k" planted-tool
 done
+keyprog core.bare true
+keyprog pager.log false
+keyprog commit.gpgsign false
+for u in ../other /srv/other.git file:///srv/other.git -planted-tool https::planted-tool ssh://-oProxyCommand=planted-tool/x; do
+  keyprog remote.origin.url "$u"
+  keyprog remote.origin.pushurl "$u"
+  keyprog submodule.s.url "$u"
+done
+keyprog branch.main.remote ../other
 keyprog alias.st '!planted-tool'
 keyprog submodule.s.update '!planted-tool'
 keyprog remote.origin.url 'ext::planted-tool %S'
 keyprog submodule.s.url 'ext::planted-tool %S'
 keyprog 'url.ext::planted-tool .insteadof' 'https://example.com/'
-git -C "$repo" config alias.st status
-git -C "$repo" config pager.log false
-git -C "$repo" config remote.origin.url https://example.com/x.git
-expect "a plain alias, a pager switch and an https url are no program (SEC-38)" "none" "$(l programs "$repo" 2>&1)"
+# A key with no value is true, so a bare `bare` is named; the value of a header and a url's login stay out of the output.
+printf '[core]\n\tbare\n' >> "$repo/.git/config"
+has "a core.bare without a value is named (SEC-38)" "core.bare = " "$(l programs "$repo" 2>&1)"
+cfgrepo cfgsecrets
+git -C "$repo" config http.https://example.com/.extraheader 'Authorization: planted-value'
+git -C "$repo" config remote.origin.url http://user:planted-value@example.com/x.git
+out=$(l programs "$repo" 2>&1)
+has "a header is named (SEC-38)" "http.https://example.com/.extraheader = ***" "$out"
+has "an http url is named (SEC-38)" "remote.origin.url = http://***@example.com/x.git" "$out"
+hasnt "a header or login value is not printed (SEC-38)" "planted-value" "$out"
+cfgrepo cfgurls
+for u in https://example.com/x.git ssh://git@example.com:22/x.git git://example.com/x.git git@example.com:o/x.git; do
+  for k in remote.origin.url remote.origin.pushurl submodule.s.url; do git -C "$repo" config "$k" "$u"; done
+  expect "the network url $u is no finding (SEC-38)" "none" "$(l programs "$repo" 2>&1)"
+done
+# Names git reads and prints with a carriage return or outside UTF-8.
+cfgrepo cfgbytes
+printf '[hook "a\rb"]\n\tevent = post-checkout\n\tcommand = planted-tool\n' >> "$repo/.git/config"
+has "a hook whose name holds a carriage return is named (SEC-38)" "hook.a b.command = planted-tool" "$(l programs "$repo" 2>&1)"
+cfgrepo cfgcrlink
+crdir=$(printf 'dep\rx')
+mkdir -p "$repo/$crdir"
+git -C "$repo/$crdir" init -q
+git -C "$repo/$crdir" commit -q --allow-empty -m dep
+git -C "$repo" add "$crdir" 2> /dev/null
+expect "a nested repository whose name holds a carriage return is named (SEC-38)" "nested repository: dep x" "$(l programs "$repo" 2>&1)"
+cfgrepo cfglatin
+blob=$(git -C "$repo" rev-parse HEAD:f.txt)
+printf '100644 %s\tcaf\351.txt\0' "$blob" | git -C "$repo" update-index -z --index-info
+expect "a file name outside UTF-8 in the index is no crash (SEC-38)" "none" "$(l programs "$repo" 2>&1)"
+# Hook files: git runs an executable one unless it is a sample.
+cfgrepo cfghooks
+mkdir -p "$repo/.git/hooks"
+printf '#!/bin/sh\ntouch "%s"\n' "$T/hookfile-marker" > "$repo/.git/hooks/post-index-change"
+expect "a hook file without the executable bit is no finding (SEC-38)" "none" "$(l programs "$repo" 2>&1)"
+chmod +x "$repo/.git/hooks/post-index-change"
+out=$(l programs "$repo" 2>&1)
+expect "an executable hook file stops with exit 1 (SEC-38)" 1 $?
+expect "an executable hook file is named (SEC-38)" "hook file: .git/hooks/post-index-change" "$out"
+[ ! -e "$T/hookfile-marker" ] && ok "naming the hook file starts nothing (SEC-38)" || bad "the hook file ran while it was named"
+git -C "$repo" worktree add -q "$repo/.worktrees/probe" -b probe > /dev/null 2>&1
+expect "the hook file is named from a linked worktree too (SEC-38)" "hook file: ../../.git/hooks/post-index-change" "$(l programs "$repo/.worktrees/probe" 2>&1)"
+# A submodule's git directory below .git/modules holds a config, also with no work tree; `programs` reads it by its path.
+cfgrepo cfgmodules
+git init -q "$T/modsrc"
+mkdir -p "$repo/.git/modules/group"
+mv "$T/modsrc/.git" "$repo/.git/modules/group/dep"
+expect "a git directory below .git/modules is named (SEC-38)" "nested repository: .git/modules/group/dep" "$(l programs "$repo" 2>&1)"
+expect "a git directory given by its path is read itself (SEC-38)" "none" "$(l programs "$repo/.git/modules/group/dep" 2>&1)"
+git -C "$repo" config -f "$repo/.git/modules/group/dep/config" core.alternateRefsCommand planted-tool
+expect "its own config is what is named (SEC-38)" "core.alternaterefscommand = planted-tool" "$(l programs "$repo/.git/modules/group/dep" 2>&1)"
+# What an ordinary clone holds is no finding.
+cfgrepo cfgsource
+git clone -q "$repo" "$T/cfgclone" 2> /dev/null
+git -C "$T/cfgclone" config remote.origin.url https://example.com/o/x.git
+out=$(l programs "$T/cfgclone" 2>&1)
+expect "a fresh clone exits 0 (SEC-38)" 0 $?
+expect "a fresh clone is no finding (SEC-38)" "none" "$out"
+git -C "$T/cfgclone" worktree add -q --track -b topic "$T/cfgclone-wt" origin/main > /dev/null 2>&1
+expect "the clone has a tracked branch in a worktree" origin "$(git -C "$T/cfgclone" config branch.topic.remote)"
+for d in cfgclone cfgclone-wt; do
+  out=$(l programs "$T/$d" 2>&1)
+  expect "a clone with a worktree exits 0, read in $d (SEC-38)" 0 $?
+  expect "a clone with a worktree is no finding, read in $d (SEC-38)" "none" "$out"
+done
+git -C "$T/cfgclone" config lfs.repositoryformatversion 0
+out=$(l programs "$T/cfgclone" 2>&1)
+expect "a clone git-lfs marked exits 0 (SEC-38)" 0 $?
+expect "a clone git-lfs marked is no finding (SEC-38)" "none" "$out"
 # A partial clone fetches a missing object through a command its config names: lanes.py's git may not fetch.
 mkdir -p "$T/envgit"
 printf '#!/bin/sh\necho "${GIT_NO_LAZY_FETCH-unset}/${GIT_ALLOW_PROTOCOL-unset}"\n' > "$T/envgit/git"

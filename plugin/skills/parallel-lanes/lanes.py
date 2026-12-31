@@ -92,19 +92,20 @@ def no_fetch_env():
 
 
 def git(cwd, *args, stdin_text=None):
-    """Returns (exit code, stdout); (-1, "") when git cannot run there or timed out (then stderr names the operation)."""
+    """Returns (exit code, stdout); (-1, "") when git cannot run there or timed out (then stderr names the operation).
+    stdout is git's bytes as text: a carriage return stays one, and a byte outside UTF-8 is a surrogate escape."""
     limit = WRITE_TIMEOUT if args[:1] and args[0] in WRITING_GIT else READ_TIMEOUT
     try:
         p = subprocess.run(("git",) + GIT_SAFE + ("-C", cwd) + args, stdout=subprocess.PIPE,
-                           stderr=subprocess.DEVNULL, universal_newlines=True, timeout=limit, input=stdin_text,
-                           env=no_fetch_env())
+                           stderr=subprocess.DEVNULL, timeout=limit, env=no_fetch_env(),
+                           input=None if stdin_text is None else stdin_text.encode("utf-8", "surrogateescape"))
     except subprocess.TimeoutExpired:
         print("git %s timed out after %d s in %s and was killed; inspect that path before running this again"
               % (" ".join(args[:2]), limit, cwd), file=sys.stderr)
         return -1, ""
     except (OSError, subprocess.SubprocessError):
         return -1, ""
-    return p.returncode, p.stdout
+    return p.returncode, p.stdout.decode("utf-8", "surrogateescape")
 
 
 def run_name(run):
@@ -647,57 +648,118 @@ def one_line(text, limit):
     return text if len(text) <= limit else text[:limit - 1] + "…"
 
 
-# Config keys whose value git starts as a program, as git prints them (section and last part in lower case). Best-effort.
-PROGRAM_KEYS = re.compile(r"hook\..*\.command|filter\..*\.(clean|smudge|process)|merge\..*\.driver"
-                          r"|core\.(fsmonitor|sshcommand|gitproxy|pager|editor|askpass)|sequence\.editor|pager\..*"
-                          # protocol.*.allow starts nothing itself: it lets git use the ext:: transport again
-                          r"|trailer\..*\.(command|cmd)|protocol\.(.*\.)?allow"
-                          r"|diff\.external|diff\..*\.(command|textconv)|gpg\.(.*\.)?program|gpg\.ssh\.defaultkeycommand"
-                          r"|credential\.(.*\.)?helper|remote\..*\.(uploadpack|receivepack|vcs)", re.S)
-# An included file can hold any of them, and one whose condition fails here (`gitdir:**/.git/worktrees/**`) is not listed.
-INCLUDE_KEYS = re.compile(r"include\.path|includeif\..*\.path", re.S)
-# Keys that also take a boolean, which names no program.
-SWITCH_KEYS = re.compile(r"core\.fsmonitor|pager\..*", re.S)
+# Config keys that start nothing and allow nothing, as git prints them (section and last part in lower case), matched
+# whole; every other key is named, so one a later git adds is named too.
+QUIET_KEYS = re.compile(r"core\.(repositoryformatversion|filemode|logallrefupdates|ignorecase|precomposeunicode|symlinks"
+                        r"|autocrlf|eol)|extensions\.(objectformat|refstorage|worktreeconfig|partialclone)"
+                        r"|remote\..*\.(fetch|tagopt|prune|promisor|partialclonefilter)|branch\..*\.(merge|rebase|description)"
+                        r"|submodule\..*\.active|user\.(name|email)|lfs\.repositoryformatversion", re.S)
+URL_KEYS = re.compile(r"remote\..*\.(url|pushurl)|submodule\..*\.url", re.S)
+# A network url by git's own reading: not a transport helper (`ext::`), a local path or anything ssh could take as an option.
+NETWORK_URL = re.compile(r"(https|ssh|git)://([A-Za-z0-9_][^/@\s]*@)?[A-Za-z0-9\[][^\x00-\x1f\x7f]*"
+                         r"|([A-Za-z0-9_][A-Za-z0-9_.+-]*@)?([A-Za-z0-9][A-Za-z0-9_.-]*|\[[^\]/\s]+\]):(?![:-]|//)[^\x00-\x1f\x7f]+")
+SWITCH_OFF = ("false", "no", "off", "0", "")
+SWITCH = SWITCH_OFF + ("true", "yes", "on", "1", None)
 
 
-def starts_program(key, value):
-    if not value.strip():
-        return False
-    if SWITCH_KEYS.fullmatch(key) and value.lower() in ("true", "false", "yes", "no", "on", "off", "1", "0"):
-        return False
-    if PROGRAM_KEYS.fullmatch(key) or INCLUDE_KEYS.fullmatch(key):
+def quiet(key, value, keys):
+    """Whether a config entry starts nothing and allows nothing. value: None for a key written without one, which git
+    reads as true; keys: every key of the config."""
+    if QUIET_KEYS.fullmatch(key):
         return True
-    if value.lstrip().startswith("!"):
-        return key.startswith("alias.") or re.fullmatch(r"submodule\..*\.update", key, re.S) is not None
-    # The ext:: transport runs its address as a command, whichever key holds the url.
-    return value.lstrip().startswith("ext::") or key.startswith("url.ext::")
+    low = value and value.lower()
+    if key == "core.bare":
+        return low in SWITCH_OFF
+    if key in ("core.fsmonitor", "core.untrackedcache"):
+        return low in SWITCH
+    if value is None:
+        return False
+    if re.fullmatch(r"branch\..*\.remote", key, re.S):
+        # git takes a name with no configured url as a url or a path itself.
+        return value == "." or "remote.%s.url" % value in keys or NETWORK_URL.fullmatch(value) is not None
+    return URL_KEYS.fullmatch(key) is not None and NETWORK_URL.fullmatch(value) is not None
+
+
+def shown_entry(key, value):
+    """`key = value` on one line, without the login of an http url or the value of an http header, which hold tokens."""
+    login = re.compile(r"^(url\.)?(https?://)[^/@\s]*@")
+    if re.fullmatch(r"http\.(.*\.)?extraheader", key, re.S):
+        value = "***"
+    return "%s = %s" % (one_line(login.sub(r"\1\2***@", key), 200), one_line(login.sub(r"\1\2***@", value or ""), 2000))
+
+
+def is_git_dir(path):
+    """Whether path has what git asks of a git directory: a HEAD, and its objects and refs or the way to them."""
+    def has(name):
+        return os.path.lexists(os.path.join(path, name))
+    return has("HEAD") and (has("commondir") or has("objects") and has("refs"))
+
+
+def own_config(root, at):
+    """[(key, value or None)] of the repository's local and worktree config."""
+    code, out = git(root, *at, "config", "--list", "--show-scope", "-z")
+    parts = out.split("\0")
+    entries = [entry for scope, entry in zip(parts[::2], parts[1::2]) if scope in ("local", "worktree")]
+    if code != 0:  # git before 2.26 has no --show-scope
+        code, out = git(root, *at, "config", "--local", "--list", "-z")
+        if code == 0 and "extensions.worktreeconfig" in out.lower():
+            code, more = git(root, *at, "config", "--worktree", "--list", "-z")
+            out += more
+        entries = [entry for entry in out.split("\0") if entry]
+    if code != 0:
+        fail("cannot read the git config of %s" % one_line(root, 1000))
+    return [(key, value if sep else None) for key, sep, value in (entry.partition("\n") for entry in entries)]
+
+
+def hook_files(common):
+    """The files of the hooks directory that git would run: executable, and no `.sample`."""
+    top = os.path.join(common, "hooks")
+    try:
+        names = sorted(os.listdir(top))
+    except (FileNotFoundError, NotADirectoryError):
+        return []
+    except OSError as e:
+        fail("cannot read %s: %s" % (one_line(top, 1000), e.strerror))
+    paths = [os.path.join(top, name) for name in names if not name.endswith(".sample")]
+    return [p for p in paths if os.path.isfile(p) and os.access(p, os.X_OK)]
+
+
+def module_dirs(common):
+    """The git directories below modules/, where submodules keep theirs, and each link there, which is not followed."""
+    def stop(e):
+        fail("cannot read %s: %s" % (one_line(e.filename, 1000), e.strerror))
+    top = os.path.join(common, "modules")
+    if not os.path.isdir(top):
+        return []
+    return sorted(p for where, dirs, _ in os.walk(top, onerror=stop) for p in (os.path.join(where, d) for d in dirs)
+                  if os.path.islink(p) or is_git_dir(p))
 
 
 def programs(path):
-    """Names every program found in the repository's own git config (local and worktree scope), every include there and
-    every nested repository, exit 1 when there is one: in a repository that is not trusted the skill stops there for a
-    yes. Reading the config and the index starts none of them."""
-    root = checkout_root(path)
-    code, out = git(root, "config", "--list", "--show-scope", "-z")
-    parts = out.split("\0")
-    entries = list(zip(parts[::2], parts[1::2]))
-    if code != 0:  # git before 2.26 has no --show-scope: name the programs of every scope
-        code, out = git(root, "config", "--list", "-z")
-        entries = [("local", entry) for entry in out.split("\0")]
-    if code != 0:
-        fail("cannot read the git config of %s" % root)
-    found = []
-    for scope, entry in entries:
-        key, _, value = entry.partition("\n")
-        if scope in ("local", "worktree") and starts_program(key, value):
-            found.append("%s = %s" % (one_line(key, 200), one_line(value, 2000)))
+    """Names what git could start from the repository itself: every key of its own config (local and worktree scope) that
+    is not known to start nothing, every hook file and every nested repository; exit 1 when there is one: in a repository
+    that is not trusted the skill stops there for a yes. path may be a git directory below .git/modules, which has a
+    config of its own. Reading the config and the index starts nothing."""
+    inner = not os.path.lexists(os.path.join(path, ".git")) and is_git_dir(path)
+    root = path if inner else checkout_root(path)
+    # --work-tree: a core.worktree that names no directory would stop git before it lists the config.
+    at = ("--git-dir=.", "--work-tree=.") if inner else ("--work-tree=.",)
+    entries = own_config(root, at)
+    keys = {key for key, _ in entries}
+    found = [shown_entry(key, value) for key, value in entries if not quiet(key, value, keys)]
+    code, out = git(root, *at, "rev-parse", "--git-common-dir")
+    if code != 0 or not out.endswith("\n"):
+        fail("cannot find the git directory of %s" % one_line(root, 1000))
+    common = os.path.realpath(os.path.join(root, out[:-1]))
+    found += ["hook file: %s" % one_line(os.path.relpath(p, root), 2000) for p in hook_files(common)]
     # `git status` here runs git in each gitlink directory that has a .git, and that repository's config is not read above.
-    code, out = git(root, "ls-files", "-s", "-z")
+    code, out = git(root, *at, "ls-files", "-s", "-z")
     if code != 0:
-        fail("cannot read the git index of %s" % root)
+        fail("cannot read the git index of %s" % one_line(root, 1000))
     links = {entry.partition("\t")[2] for entry in out.split("\0") if entry.startswith("160000 ")}
-    found += ["nested repository: %s" % one_line(p, 2000) for p in sorted(links)
-              if os.path.lexists(os.path.join(root, p, ".git"))]
+    nested = [p for p in sorted(links) if os.path.lexists(os.path.join(root, p, ".git"))]
+    nested += [os.path.relpath(p, root) for p in module_dirs(common)]
+    found += ["nested repository: %s" % one_line(p, 2000) for p in nested]
     print("\n".join(found) or "none")
     if found:
         sys.exit(1)
