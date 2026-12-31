@@ -190,6 +190,24 @@ run
 check "a staged change on the base branch ranks its note" "$(printf '%s\n' "$out" | sed -n 4p | cut -c1-23)" "DEV/payout-rounding.md "
 printf 'y\n' > "$tmp/repo/payout.ts"
 gitc add payout.ts
+# FLOW-82: `develop` is a shared branch: its history ranks nothing, and a branch cut from it is compared with it.
+gitc checkout -b develop
+mkdir -p "$tmp/repo/src/webhook"
+printf 'x\n' > "$tmp/repo/src/webhook/retry.ts"
+gitc add src/webhook/retry.ts
+gitc commit -m retry
+run
+check "on develop: its history ranks nothing" "$(printf '%s\n' "$out" | sed -n 1p) $(printf '%s\n' "$out" | sed -n 4p | cut -c1-13)" "## Project knowledge in the vault (demo-app) DEV/newest.md"
+gitc checkout -b feat/totals
+run
+check "a branch from develop: develop's commits rank nothing" "$(printf '%s\n' "$out" | sed -n 1p)" "## Project knowledge in the vault (demo-app)"
+gitc update-ref refs/remotes/origin/develop develop
+gitc branch -D develop
+run
+check "a branch from develop, only origin/develop here: the same" "$(printf '%s\n' "$out" | sed -n 1p)" "## Project knowledge in the vault (demo-app)"
+gitc update-ref -d refs/remotes/origin/develop
+gitc checkout "$base"
+gitc branch -D feat/totals
 gitc branch -D feat/webhook-retry
 rm -f "$tmp/vault/DEV/webhook-retry-limits.md" "$tmp/vault/DEV/payout-rounding.md" "$tmp/vault/_inbox/webhook-draft.md"
 run startup "$tmp/repo" DEVELOPER_OS_BRAIN_INDEX=off
