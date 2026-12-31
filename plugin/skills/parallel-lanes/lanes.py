@@ -28,7 +28,9 @@ TOOLS = ["Read", "Edit", "Write", "Glob", "Grep",
 # Never dropped: a lane-written .git, nested too, names a config whose core.fsmonitor or filters git would run.
 GIT_DENY = [".git", ".git/**", "**/.git", "**/.git/**"]
 # No lane-chosen config may run a command when this script itself calls git; nor may a bare repository a project carries.
-GIT_SAFE = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "safe.bareRepository=explicit")
+# A clean filter the config names still runs on `git status` (SECURITY.md).
+GIT_SAFE = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "safe.bareRepository=explicit",
+            "-c", "log.showSignature=false")
 # The run directory's name becomes a path segment and a branch segment: no dot, so no `..` and no `.lock`.
 RUN = r"[A-Za-z0-9][A-Za-z0-9_-]*"
 # Not a lane name (those start with [a-z0-9]), so it never collides with a lane's worktree.
