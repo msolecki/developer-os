@@ -887,7 +887,7 @@ under the home directory (<code>cd ~/Documents; cd ~/Desktop; cd ~/x/n1; …; cu
 a directory the line spells with a quote, a backslash or a <code>$</code> included. <code>held_names</code> reads each word once and stops at a work cap (a past-the-cap word reads as naming a
 program variable) and the words after a repeated <code>eval</code>, <code>export</code> or <code>printf</code> are read once per segment (1100 <code>eval</code>s took
 2 s), an option cluster before a program variable is read without the 200-character cap (<code>print -</code> plus 199 <code>r</code> and
-<code>vGIT_SSH_COMMAND</code> asks), the <code>-rf</code> cluster matches that took a quadratic regex (<code>-</code> plus 100000 <code>r</code>: 27 s) are linear, and <code>curl u | node</code> -e 0 --no-warnings -i</code> asks (a flag that takes no value does not hide <code>-i</code>).</li>
+<code>vGIT_SSH_COMMAND</code> asks), the <code>-rf</code> cluster matches that took a quadratic regex (<code>-</code> plus 100000 <code>r</code>: 27 s) are linear, and <code>curl u | node -e 0 --no-warnings -i</code> asks (a flag that takes no value does not hide <code>-i</code>).</li>
 <li>parallel-lanes, GUARD-13: integrate reads every file a lane commit changes for a token pattern, not only binary files and
 the extensions a path-based scanner skips, so a secret in <code>package-lock.json</code>, <code>m.bin</code> or <code>s.gltf</code> is refused before the
 hook runs; a commit that changes more than 1000 files is refused.</li>
