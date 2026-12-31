@@ -171,6 +171,18 @@ expect "an invalid created or updated is reported; a timestamp is compared as a 
 ./DEV/stamped.md: stale, updated 2025-01-01
 ./_inbox/bad-created.md: invalid created: 2026-13-45" "$(garden "$D" | grep -v -e orphan -e totals)"
 
+# BRAIN-38: status and origin are read as the hooks read them; an origin other than `external` is reported.
+O=$T/forms
+mkdir -p "$O/DEV"
+form() { printf -- '---\ntype: decision\n%b\ncreated: %s\nupdated: %s\nproject: shop\ntags: [x]\nsummary: "x"\n---\n' "$2" $d $d > "$O/DEV/$1.md"; }
+form commented 'status: active # ok\norigin: external # wiki'
+form listed 'status: [active]\norigin: [external]'
+form block 'status:\n  - active\norigin:\n  - external'
+form empty 'status: active\norigin: # none'
+form unknown 'status: active\norigin: web # page'
+expect "a comment or a list reads like the plain form; an unknown origin is invalid" \
+"./DEV/unknown.md: invalid origin: web" "$(garden "$O" | grep -v -e orphan -e totals)"
+
 # R-22: a dot in the name is no attachment; only a known attachment extension is skipped.
 L=$T/dots
 mkdir -p "$L/DEV"

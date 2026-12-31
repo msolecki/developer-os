@@ -10,7 +10,7 @@ import re
 import time
 
 import _devos
-from _notes import REF, expires_on, frontmatter, parse_day, ref_entries, unquote, unreviewed
+from _notes import REF, expires_on, external, frontmatter, parse_day, ref_entries, scalar, uncommented, unquote, unreviewed
 
 HEAD, MAX_FILES = 4096, 5000
 SCAN_SECONDS = 2.0  # a vault on a cloud or network mount stops the scan here, inside the hook's 10 s timeout
@@ -57,7 +57,7 @@ def terms(text):
 
 
 def projects(value):
-    v = value.strip()
+    v = uncommented(value)
     if v.startswith("[") and v.endswith("]"):
         return {unquote(p) for p in v[1:-1].split(",")}
     return {unquote(v)}
@@ -91,11 +91,11 @@ def note(path, rel, is_hub, slug, today, tags=()):
         return None
     if meta is None:
         return None
-    status = unquote(meta.get("status", "")).lower()
+    status = scalar(meta.get("status")).lower()
     if status in DROP:
         return None
     cross = not is_hub and slug not in projects(meta.get("project", ""))
-    origin = unquote(meta.get("origin", "")).lower()
+    origin = "external" if external(meta) else ""
     if cross and not (tags and status == "active" and origin != "external"
                       and tagset(meta.get("tags")) & set(tags)):
         return None

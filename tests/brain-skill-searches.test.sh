@@ -72,7 +72,7 @@ printf -- '---\nstatus: active\n---\nrelease\n\nstatus: archived\n' > "$B/DEV/sh
 printf -- '---\nstatus: inbox\n---\nrelease\n\nstatus: active\n' > "$B/DEV/shows-active.md"
 expect "brain-search drops no note for a status shown in its body" "" "$(run "$search" "$B")"
 expect "brain-compile reads the status of the frontmatter only" "DEV/shows-archived.md" "$(run "$compile" "$B")"
-# `origin: external` is read as the hooks read it: any case, quoted or not, and only that value.
+# `origin: external` is read as the hooks read it: any case, quoted or not; any other non-empty value counts as it.
 X=$T/origin
 mkdir -p "$X/DEV" "$X/_inbox"
 ext() { printf -- '---\nstatus: active\n%b---\nrelease\n' "$2" > "$X/DEV/$1.md"; }
@@ -87,10 +87,10 @@ ext body 'other: x\n---\norigin: external\n'
 printf -- '---\nstatus: active\norigin: external\nrelease\n' > "$X/DEV/unclosed.md"
 expect "brain-compile takes no origin: external note as a source" "DEV/absent.md
 DEV/body.md
-DEV/other.md
 DEV/own.md" "$(run "$compile" "$X")"
 external=$(grep "^V='/path/to/vault'; python3 .*--external" "$S/brain-search/SKILL.md")
 expect "brain-search lists every origin: external note, also one with an unclosed block" "DEV/crlf.md
+DEV/other.md
 DEV/plain.md
 DEV/quoted.md
 DEV/single.md
