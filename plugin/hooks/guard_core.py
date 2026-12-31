@@ -1425,7 +1425,7 @@ def kube_reads(rest):
     """`kubectl` whose first operand is a read verb (`auth can-i delete pods`). A word after an option that is not known
     to take a value or to stand alone may be either, so it is no verb. Nor is any word on a line with an expansion: an
     empty `$x` leaves the next word in its place (`kubectl -n $ns get delete pods`)."""
-    if LINE["vars"] or LINE["tmpdir"]:
+    if LINE["vars"] or LINE["tmpdir"] or LINE["kubespace"]:
         return False
     k = 0
     while k < len(rest) and rest[k].startswith("-"):
@@ -1433,6 +1433,18 @@ def kube_reads(rest):
             return False
         k += 1 if "=" in rest[k] else 2
     return k < len(rest) and rest[k] in KUBE_READS
+
+
+def kube_space(s):
+    """A `kubectl` with an option value before its read verb that holds a quoted or escaped blank (`--context "prod get"
+    delete`): the views drop the quotes, so a part of the value would read as the verb. s is the shell's text."""
+    before = False
+    for w in s.split() if "kubectl" in s.lower() else ():
+        bare = re.sub(r"[\"'\\]", "", w).lower()
+        if before and (w.count('"') % 2 or w.count("'") % 2 or w.endswith("\\")):  # the quote goes on in the next word
+            return True
+        before = bare.endswith("kubectl") or (before and bare not in KUBE_READS)
+    return False
 
 
 def infra(words, pos=None):
@@ -1976,7 +1988,11 @@ def doc_file(path):
 
 def drops_tests(words, pos=None):
     """`rm`/`git rm` of a test file, or `mv` of one to `.bak`, `.disabled` or `.skip`; temp paths and doc_file() pass."""
-    moved = any(w.startswith(("-C", "--chdir")) for w in words)  # `git -C tests`, `env -C tests`: see doc_file()
+    # A runner, a wrapper or git may run it in another directory (see doc_file()): any option before the `rm` may name one
+    # (`git -C tests`, `pnpm --dir tests exec`, `sudo -D tests`), and npm reads its own after the command too.
+    at = next((i for i, w in enumerate(words) if w.rsplit("/", 1)[-1].lower() in ("rm", "mv")), len(words))
+    moved = (any(w.startswith("-") and w not in ("-c", "--") or w == "chroot" for w in words[:at])
+             or any(w.startswith(("-C", "--chdir", "--prefix", "--dir", "--cwd")) for w in words[at:]))
 
     def test(path):
         return TEST_PATH.search(path) and (moved or not doc_file(path))
@@ -2000,7 +2016,7 @@ def drops_tests(words, pos=None):
 LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True, "elsewhere": True, "pushcfg": True,
         "substvar": True, "spaced": False, "dlsub": False, "hookspath": False, "fakeflag": False, "tarvar": False,
         "fakelist": False, "textsign": False, "feeds": True, "hidden": True, "glued": "",
-        "tempvars": frozenset(), "made": frozenset(), "headers": frozenset()}
+        "kubespace": True, "tempvars": frozenset(), "made": frozenset(), "headers": frozenset()}
 # Only `$TMPDIR`/`${TMPDIR}` before `/` or the word's end name the temp root; `${TMPDIR:-x}` is any other expansion.
 TMPDIR_REF = lazy_regex(r"\$(?:TMPDIR|\{TMPDIR\})(?=[/\s'\";&|()<>`]|\\[\"ntr]|$)")
 # A `git push` whose own command holds `$` or a backquote: the views drop `$`, so its refspec cannot be read.
@@ -3087,8 +3103,9 @@ def test_names(s):
     """The quoted name of the test to run (`npm test -- -t "remove item"`) becomes `x`: the runner gets it as one argument.
     Only one with a space and no NAME_UNSAFE character in it, which no package manager reads as a subcommand, on a line
     where nothing rereads() it. The test runner's word comes right after the package manager, its options, `run` or `exec`:
-    a later `test` is another program's argument (`pnpm exec ssh test -t "rm -rf build now"`)."""
-    if not PM_START.search(s) or QUOTES_UNSURE.search(s):
+    a later `test` is another program's argument (`pnpm exec ssh test -t "rm -rf build now"`). A line with a `#`, which
+    QUOTED_SPAN may take for a comment the shell does not see, or with a newline is left as it is."""
+    if "#" in s or "\n" in s or not PM_START.search(s) or QUOTES_UNSURE.search(s):
         return s
     spans = [m.span() for m in QUOTED_SPAN.finditer(s) if m.group(0)[0] != "\\"]
     out, last, at = [], 0, 0
@@ -3309,17 +3326,62 @@ def temp_vars(s):
     return frozenset(found)
 
 
+# A name an `rm -rf` may trust: lower case first, or one of these usual forms, since shells set most capital names (REPLY).
+RM_NAME = lazy_regex(r"[a-z]\w*|TMP|DIR|WORKDIR|[A-Z]+_DIR")
+# Lower-case names that bash or zsh sets or gives a meaning.
+SHELL_SETS = {"aliases", "argv", "auto_resume", "builtins", "cdpath", "commands", "compstate", "curcontext", "dirstack",
+              "epochtime", "errnos", "fignore", "fpath", "functions", "functrace", "galiases", "histchars", "history",
+              "historywords", "jobdirs", "jobstates", "jobtexts", "keymaps", "langinfo", "mailpath", "manpath", "mapfile",
+              "match", "mbegin", "mend", "module_path", "modules", "nameddirs", "options", "parameters", "path",
+              "patchars", "pipestatus", "prompt", "psvar", "reply", "reswords", "saliases", "signals", "stat", "status",
+              "sysparams", "termcap", "terminfo", "userdirs", "usergroups", "watch", "widgets", "words"}
+# Builtins that may set a variable whose name the line does not show as a word of its own (`read -ad`, `export d"ir"=x`).
+SETTERS = {"source", "eval", "alias", "read", "getopts", "mapfile", "readarray", "export", "declare", "typeset", "local",
+           "readonly", "unset", "vared", "sysread", "zparseopts", "zstat", "getln"}
+SETS_WITH = {"printf": "v", "print": "v", "wait": "p"}  # the option after which one of these sets a variable
+SEGMENT_WORD = lazy_regex(r"[<>]+|[^\s,<>]+")
+
+
+def may_set(s):
+    """Whether a command of s (shell text without quotes and backslashes) may set a variable behind the line's back: one of
+    SETTERS anywhere, an option of SETS_WITH, or a lone `.` that may be the command and not an operand (`cp -r . x`)."""
+    for seg in re.split(r"[;&|()`\n{}]", re.sub(r"[<>][&|]|&>", ">", s)):
+        words = SEGMENT_WORD.findall(seg)
+        if not SETTERS.isdisjoint(words):
+            return True
+        for name, letter in SETS_WITH.items():
+            if name in words and any(w[0] == "-" and letter in w for w in words):
+                return True
+        # an operand only after a plain command name: not first, nor after a keyword, a wrapper, `A=1` or a redirect
+        if "." in words and (words[0] in PRECMD | KEYWORDS | {"repeat"} or not re.fullmatch(r"[A-Za-z][\w-]*", words[0])):
+            return True
+    return False
+
+
+def rm_made(s):
+    """The temp_vars() names an `rm -rf` may trust. A miss here deletes a directory, so this fails towards asking: a plain
+    name the shell never sets (RM_NAME), written once also when quotes and backslashes are gone, on a line without a
+    heredoc (another shell may run its text), a comment or escape that puts single quotes out of step, or may_set()."""
+    names = [n for n in temp_vars(s) if RM_NAME.fullmatch(n) and n not in SHELL_SETS]
+    if not names or "<<" in s or ("'" in s and ("#" in s or "\\'" in s)):
+        return frozenset()
+    bare = re.sub(r"[\"'\\]", "", s)
+    if TEMP_UNSURE.search(bare) or LINKING.search(bare) or may_set(bare):
+        return frozenset()
+    return frozenset(n for n in names if len(re.findall(r"(?<![\w$-])(?<!\$\{)%s(?!\w)" % n, bare)) == 1)
+
+
 GLUED_MAX = 4096  # disposable() searches these words once per operand
 
 
 def rm_expansions(flat):
     """What disposable() needs to know of the line's expansions, which the views drop: `hidden`, one that may name any path;
-    `made`, the temp_vars() names; `glued`, the words that hold a `$?`, `$$`, `$!` or a made name, as a view reads them:
+    `made`, the rm_made() names; `glued`, the words that hold a `$?`, `$$`, `$!` or a made name, as a view reads them:
     `node_modules$$` reads `node_modules`, so such a word is no literal operand."""
     s = decoded(TMPDIR_REF.sub("TMPDIR", flat))
     if s is None:
         return {"hidden": True, "made": frozenset(), "glued": ""}
-    made = temp_vars(decoded(flat) or "")
+    made = rm_made(decoded(flat) or "")
     known = r"(?<!\\)\$[?$!]"
     if made:
         names = "|".join(sorted(made))
@@ -5483,6 +5545,7 @@ def main():
     LINE["hookspath"] = hides_hookspath(plain)
     LINE["fakeflag"] = fake_flag(plain)
     LINE["textsign"] = shell_text_sign(plain)
+    LINE["kubespace"] = kube_space(plain)
     LINE["tarvar"] = TAR_VARIABLE.search(plain) is not None
     LINE["fakelist"] = "unzip" in plain.lower() and any(
         re.search(r"\s", m.group(0)) and UNZIP_LIST_WORD.search(m.group(0)) for m in quoted_spans(plain))

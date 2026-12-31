@@ -3922,6 +3922,8 @@ kubectl --context=prod get pods delete
 kubectl describe pod delete
 kubectl logs delete
 kubectl explain delete
+kubectl -n prod get pods
+kubectl -n "prod" auth can-i delete pods && echo "yes it can"
 EOF
 table ask 'infrastructure' <<'EOF'
 kubectl delete pods
@@ -3935,6 +3937,11 @@ kubectl get pods -o name | xargs kubectl delete
 kubectl $get delete pods
 kubectl -n $ns get delete pods
 kubectl -n $TMPDIR get delete pods
+kubectl --context "prod get" delete ns x
+kubectl --context="prod get" delete ns x
+kubectl --context prod\ get delete ns x
+kubectl --kubeconfig "/a/prod get" delete ns x
+sh -c "kubectl --context 'prod get' delete ns x"
 EOF
 # GUARD-74: git plumbing that overwrites uncommitted changes as `git reset --hard` does
 table ask 'guard:destroy' <<'EOF'
@@ -3976,6 +3983,11 @@ cd tests && rm docs/specs/x.md
 git -C tests rm docs/spec/x.md
 git --work-tree=tests rm docs/spec/x.md
 env -C tests rm docs/specs/x.md
+pnpm --dir tests exec rm docs/specs/a.md
+npm --prefix tests exec -- rm docs/specs/a.md
+npm exec rm docs/specs/a.md --prefix tests
+pnpm --filter web exec rm docs/specs/a.md
+sudo -D tests rm docs/specs/a.md
 EOF
 # GUARD-71: a search or a diff that mentions a rewrite flag writes nothing
 table pass '' ro <<'EOF'
@@ -4050,6 +4062,10 @@ pnpm exec playwright test --grep add to cart
 echo " npm test -t "; npm install zod; " x "
 echo $'\' npm test -t "' ; npm install zod; echo "a"
 EOF
+# a `#` that starts no comment puts the quotes out of step, so a line with one, or with a newline, keeps the name
+for c in '\\ ' '\r' '\f' '\u00a0'; do
+  check ask "$(fx "X=$c#\\\"\\nnpm test -t \\\" rm -rf src \\\"\\\"")" "[guard:"
+done
 # GUARD-70: `$?`, `$$`, `$!` and a directory the line made with `mktemp -d` hide no operand; any other expansion may
 table pass '' <<'EOF'
 rm -rf /tmp/x; echo $?
@@ -4092,6 +4108,47 @@ d=$(echo src); rm -rf "$d"
 false && d=$(mktemp -d); rm -rf $d
 rm -rf /tmp/x $(mktemp -d)
 EOF
+# the made directory counts only on a line with nothing in it that may set the variable another way (rm_made())
+table pass '' <<'EOF'
+d=$(mktemp -d) && cp a.ts "$d" && rm -rf "$d"
+d="$(mktemp -d)"; cp -r . ${d}; rm -rf "$d"; echo "exit=$?"
+TMP_DIR=$(mktemp -d); git diff > "$TMP_DIR/x.diff" 2>&1; rm -rf "$TMP_DIR"
+EOF
+table ask 'guard:destroy' <<'EOF'
+d=$(mktemp -d); if . ./env.sh; then rm -rf "$d"; fi
+d=$(mktemp -d); command . ./env.sh; rm -rf "$d"
+d=$(mktemp -d); command -p . ./env.sh; rm -rf "$d"
+d=$(mktemp -d); builtin . ./env.sh; rm -rf "$d"
+d=$(mktemp -d); ! . ./env.sh; rm -rf "$d"
+d=$(mktemp -d); while . ./env.sh; do rm -rf "$d"; done
+d=$(mktemp -d); \. ./env.sh; rm -rf "$d"
+d=$(mktemp -d); "." ./env.sh; rm -rf "$d"
+d=$(mktemp -d); A=1 . ./env.sh; rm -rf "$d"
+d=$(mktemp -d); >& log . ./env.sh; rm -rf "$d"
+d=$(mktemp -d); "source" ./env.sh; rm -rf "$d"
+d=$(mktemp -d); command source ./env.sh; rm -rf "$d"
+d=$(mktemp -d); sh <<< 'x'; rm -rf "$d"
+REPLY=$(mktemp -d); read -r < target.txt; rm -rf "$REPLY"
+REPLY=$(mktemp -d); rm -rf "$REPLY"
+_=$(mktemp -d); ls /x; rm -rf "$_"
+OPTARG=$(mktemp -d); getopts a: x -a src; rm -rf "$OPTARG"
+MAPFILE=$(mktemp -d); mapfile -t < list.txt; rm -rf "$MAPFILE"
+path=$(mktemp -d); rm -rf "$path"
+d=$(mktemp -d); read -ad < list.txt; rm -rf $d
+d=$(mktemp -d); read -rad < list.txt; rm -rf $d
+d=$(mktemp -d); readarray -td < list.txt; rm -rf $d
+d=$(mktemp -d); wait -pd; rm -rf $d
+dir=$(mktemp -d); printf -vdir %s src; rm -rf "$dir"
+dir=$(mktemp -d); export d"ir"=src; rm -rf "$dir"
+dir=$(mktemp -d); read d''ir < f; rm -rf "$dir"
+dir=$(mktemp -d); for d\ir in src; do rm -rf "$dir"; done
+d=$(mktemp -d); echo \'; sh -c 'rm -rf "$d"'
+EOF
+# a heredoc's text runs in another shell, where the variable is another one
+for c in 'docker exec -i db sh' 'ssh prod' 'ssh prod bash -s'; do
+  check ask "$(fx "PGDATA=\$(mktemp -d); $c <<'EOF'\\nrm -rf \\\"\$PGDATA\\\"\\nEOF")" "guard:destroy"
+  check ask "$(fx "d=\$(mktemp -d); $c <<'EOF'\\nrm -rf \\\"\$d\\\"\\nEOF")" "guard:destroy"
+done
 rx=$(mktemp -d) && mkdir -p "$rx/app/node_modules" && git init -q "$rx/app" && printf 'node_modules*\n' > "$rx/app/.gitignore"
 check pass "$(fcw "$rx/app" 'rm -rf node_modules; echo $?')"
 for c in 'rm -rf node_modules$$' 'rm -rf \"node_modules\"$$' "rm -rf $rx/app/src; echo \$?"; do
