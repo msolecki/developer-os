@@ -1,7 +1,7 @@
 ---
 status: current
 owner: Mateusz Solecki
-last-verified: 2026-12-28
+last-verified: 2026-12-31
 ---
 
 # Decisions
@@ -370,6 +370,12 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   checked like an Edit, against the agent's own role (rule `scope-<agent>`), and a command that sends data off the
   machine or acts on GitHub asks (reason `egress`), implementer included, so a POST to localhost asks as well. A write
   by operand (`tee`, `sed -i`, `cp`, a download) stays unchecked (GUARD-42).
+- **Amended 2026-12-31:** the `rm -rf` pass of 2026-12-08 no longer ends at any expansion: `$?`, `$$` and `$!` outside
+  the operand name no path, and an operand that starts with a variable the line sets with `mktemp -d` lies in a
+  directory the line made. A `cwd` that is itself a temp root is no project, so an absolute operand below it passes.
+  Every other expansion still asks (GUARD-70).
+- **Amended 2026-12-31:** `develop` is a default branch too: in a git-flow repository it is the shared branch, and the
+  skills already protected it (FLOW-82).
 
 ## D7. One wrap-up nudge per long session
 
@@ -388,6 +394,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   session-retro run by hand counts as a nudge. It defers while the session has `session_crons` and fires only at
   a turn whose last message carries the status block and no trailing question; it had landed under pending
   questions and between /loop iterations and spent its one marker mid-session (T13).
+- **Amended 2026-12-31 (HOOKS-33):** a shell task in `background_tasks` defers only for 30 minutes after its launch,
+  the bound the transcript guess has. A dev server never leaves the list, so the nudge never came. The input has no
+  start time (hooks documentation, checked 2026-12-31); it comes from the launch line in the transcript, and a task
+  without one defers as before. Cost: a build that runs longer than 30 minutes no longer defers.
 - **Why:** lessons are lost at the end of long sessions, but a nudge on every stop is noise.
 - **Superseded draft:** the first design nudged brain-capture directly; session-retro replaced it
   because it routes each finding to its destination, the vault being only one of them.
@@ -545,6 +555,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-31:** the override accepts exit 1 only, and only for the runs its `runs:` line names: it excused
   any later failure, an unreadable baseline included, so scores of 0 in the baseline still passed. A comparison that
   cannot run is not overridable.
+- **Amended 2026-12-31 (CHECK-23):** a change of the agent or judge model leaves no comparable baseline, so a
+  `rebaseline: <reason>` line with the matching `runs:` line accepts it. Nothing else that stops the comparison is
+  accepted, and the new scores are still compared with themselves, so a failed gate grader needs an override.
 
 ## D14. `development` is the default and install branch (superseded by D20)
 
@@ -617,6 +630,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   cut section keeps its heading and ends with `[section cut]`). This replaces one shared file, which
   parallel-lanes, pr-cycle, pr-finish, implement-backlog and audit-to-backlog overwrote and deleted under each
   other (T31).
+- **Amended 2026-12-31 (HOOKS-30):** a headless run (`CLAUDE_CODE_ENTRYPOINT` starting with `sdk-`) gets the card
+  without the fresh-session line; its compactions are still counted. Nobody is there to start that session, so a lane
+  that obeyed ended unfinished.
 
 ## D17. One backlog item format, defined in the skills only
 
@@ -787,6 +803,19 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   in its own worktree and each opens a PR; background sessions (`claude --bg`, `claude agents`) keep running without a
   terminal, in their own worktrees. Lanes stay for what neither is known to give: a `Check` gate per lane, one local
   integration branch instead of a PR per unit, and a budget named per lane.
+- **Amended 2026-12-31:** a lane of a repository that is not trusted runs with `--setting-sources user
+  --strict-mcp-config`, on launch and resume, because `claude -p` shows no trust dialog and would run the project's
+  hooks and `.mcp.json` servers. `trusted` in `lanes.json` holds the decision; a missing one means not trusted. The
+  cost: such a lane also lacks the user's own MCP servers. In such a repository the skill names the programs of its git
+  config (`lanes.py programs`) and stops for a yes; it asks and does not refuse. It asks again at resume and integrate
+  for a program the user has not approved in that session (SEC-37, SEC-38).
+- **Amended 2026-12-31:** the lane's tool list no longer names bare `Read`, `Edit` and `Write`: such a rule approves
+  any path. A real `claude -p` run on 2026-12-31 showed that a lane without a bare `Write` rule is refused a write
+  outside its worktree, that a project hook and an MCP server did not start in a repository that is not trusted and did
+  in a trusted one, and that a bare `Edit` or `Write` rule in the user's own settings still opens every path to a lane,
+  which the launch question names (SEC-41, SEC-37).
+- **Amended 2026-12-31 (LANES-31):** `resume --unblocked` renames the old report and says in the prompt that the block
+  was lifted.
 - **Revisit when:** background sessions are out of research preview and can be started with a per-session budget and a
   fixed tool list, and listed, stopped and resumed by a script; then move launch, status, stop and resume onto them and
   keep only `integrate`.
@@ -819,6 +848,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   approved capture (D4) and counts like a filed one, so a lesson the user approved reaches other projects of its stack
   without waiting for brain-review. A `status: inbox` note and an `origin: external` note stay out (BRAIN-02).
 - **Amended 2026-12-31:** the stack listing needs a listed note of the slug itself (D30, amended 2026-12-31).
+- **Amended 2026-12-31:** without a vault, brain-capture hands a remember request back to Claude Code's auto memory, or
+  offers a `CLAUDE.md` line, instead of ending with nothing saved (BRAIN-42).
 
 ## D25. Every agent has a turn cap
 
@@ -864,6 +895,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   subagent, which has no user to ask, is told to stop and report back in its final answer (HOOKS-22).
 - **Amended 2026-12-31:** the key also holds the input's `cwd`: one command that fails once in each of three
   directories is three calls (HOOKS-27).
+- **Amended 2026-12-31 (HOOKS-34):** a headless main session gets the subagent's wording: nobody answers in `claude -p`
+  or a lane.
 
 ## D27. No skill `paths:`, hook `if:` or `PreCompact` hook yet
 
@@ -1168,6 +1201,13 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   paths and summaries of other projects. What stays: a repository that names the slug of one of your projects gets
   that project's notes and up to 3 same-stack notes of your other projects; `DEVELOPER_OS_BRAIN_INDEX=off` is the
   escape. Cost: a new project gets no cross-project note until it has one of its own.
+- **Amended 2026-12-31 (HOOKS-31):** the per-session note index of `patterns.py` is rebuilt when it held no project and
+  the vault path or `_Context.md` has changed since: brain-index asks the agent to add the slug line, and the reminder
+  stayed silent for the rest of that session.
+- **Amended 2026-12-31 (HOOKS-32):** the reviewers and the verifier join the look-up agents: in a small session the
+  first dispatch is often the review before a push, which used up the one reminder before the large task.
+  dependency-upgrader keeps the reminder: an upgrade is a task that vault notes bear on.
+- **Amended 2026-12-31 (FLOW-82):** `develop` and `origin/develop` count as a shared branch and a base in the ranking.
 
 ## D31. A skill merges a PR only on a merge chosen up front
 
@@ -1222,6 +1262,11 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   clone both skills use the base repository's remote, and treat a PR head in the push remote's repository as the user's
   own. Every skill reads the integration branch from an `Integration branch: <name>` line, backticks optional, in
   `AGENTS.md`, `CLAUDE.md`, then `_Context.md` (the main checkout's when the checkout has none).
+- **Amended 2026-12-31 (FLOW-81, FLOW-92):** merge-when-green asks before merging a PR whose reviewer requested
+  changes, also when the request asked for the merge, because GitHub reports `CLEAN` without a required-review rule.
+  Before the CI wait it says that the guard asks once more at `gh pr merge` and names the quiet entry `gh-pr-merge`. For
+  a single PR in a repository with auto-merge on and every check required it offers `gh pr merge --auto`, saying that
+  GitHub then also merges a commit pushed later; it is taken only on a yes.
 
 ## D32. The skills pass a static security scan in the check
 
@@ -1384,6 +1429,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-20:** code-review's fix question became A) every finding, P3 included (recommended) B) P0 to P2
   C) P0 and P1 D) stop, so the answer that approves fix-pr's edits and commits is A, B or C (A when only P3
   findings were open); D stops.
+- **Amended 2026-12-31 (FLOW-93):** without such an authorization, fix-pr's one question covers the edits and their
+  commits: apply and commit, apply and leave uncommitted, or stop. The separate commit question is gone; push and thread
+  resolution stay gates.
 
 ## D39. One branch; installs and the site follow the release tag
 
@@ -1512,6 +1560,14 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   it (else `UNDECIDED`, `REFUTED` on a disputed entry, or `NONE`, as for a P3 finding), and `run_checks.py` shows it on
   a `done` line. The session keeps a `CONFIRMED` item and rewrites its Check; only an item that is not confirmed is
   dropped as already done (WF-16).
+- **Amended 2026-12-31:** the session writes the returned object to `result.json` in the `Reports:` directory before the
+  Checks run, and a resume goes on from it when `own_file.py` prints `own:`; until then the items, the disputed list and
+  `notCovered` were only in the conversation (WF-20).
+- **Amended 2026-12-31:** the screen refuses `-v` and `-R` in `test` and `[`, an unquoted glob there that may expand
+  into an option, and a word that holds `[` with `$` or a backquote: `test -v` expands an array subscript a second time,
+  and `$''(` is not the `$(` the pattern looks for. `run_checks.py` refuses the same forms on its own (SEC-40).
+- **Amended 2026-12-31:** the tests pass goes to `qa-expert` in both forms of the audit, with a brief for an assessment
+  only, since the agent has Write and Edit (AGENT-07, user decision).
 
 ## D41. lanes.py reads the kernel's process table where `ps` cannot run
 
@@ -1717,3 +1773,8 @@ here before reversing a rule.
 | 2026-12-31 | parallel-lanes and open-pr decide whether the repository is trusted before any of its code runs; when it is not, the questions name each command and the review only reads | `parallel-lanes`, `open-pr` | SEC-27 closed this gap for implement-backlog only (SEC-34) |
 | 2026-12-31 | A note that is superseded or archived neither survives a merge nor is folded into another note | `brain-review`, `brain-garden` | A merge could bring a replaced claim back into a current note (BRAIN-35) |
 | 2026-12-31 | An approved addition to an inbox note renews its `expires` | `brain-capture`, `brain-import-memory` | A note just added to could expire within days of the addition (BRAIN-34) |
+| 2026-12-31 | spec asks its independent questions, and its clarification markers, in one numbered batch | `spec` | core.md asks for one batch; both texts load together and neither said which wins (RULES-03, user decision) |
+| 2026-12-31 | Only a parallel agent that writes files gets its own worktree | `plugin/rules/core.md`, `plugin/rules/parallel.md` | A reviewer in a worktree at HEAD does not see the uncommitted change under review; the staging reason holds for writers only (RULES-04) |
+| 2026-12-31 | A subagent's uncommitted changes are reviewed, and committed only once the check is green and a commit is authorized | `plugin/rules/core.md` | The old sentence asked for a commit of red or unfinished work and read as a standing consent (RULES-05, D38) |
+| 2026-12-31 | The `paths:` globs add `.mjs`, `.cjs`, `.mts` and `.cts` | `error-handling-conventions`, `defensive-coding-conventions` | `server/webhook.mjs` matched neither skill (SKILLS-51) |
+| 2026-12-31 | The database-import probe matches the last path segment and the client packages | `web-framework-conventions` | It reported the rule clean for `@prisma/client`, `../lib/db` and `@/server/db` (SKILLS-53) |
