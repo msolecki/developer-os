@@ -35,7 +35,7 @@
 
 ### Parallel agents
 
-- Each parallel agent gets its own git worktree, named before dispatch; integrate in a separate worktree and branch, never the main checkout or default branch. Full rules (`rules/parallel.md`) print where worktrees exist.
+- Each parallel agent that writes files gets its own git worktree, named before dispatch; integrate in a separate worktree and branch, never the main checkout or default branch. Full rules (`rules/parallel.md`) print where worktrees exist.
 - Sharing a checkout: stage explicit paths, never `git add -A`, and commit with `-- <paths>`. Before a commit, a branch switch or an edit of a file another session may hold, tell it (`ListAgents`, `SendMessage`) and wait for its answer before a commit or switch. Unreachable: for an edit, check `git status` before and after and tell the user; for a commit or switch, ask the user.
 
 ## Communication
