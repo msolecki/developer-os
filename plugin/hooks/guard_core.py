@@ -18,7 +18,8 @@ or a mention passes), a git config key that makes git run a program
 (core.fsmonitor, core.sshCommand, ... : gitconfig_exec()), and before a
 command that destroys uncommitted or untracked work: `rm` with both a recursive and a force flag,
 `git reset --hard`, `git clean -f` (not a dry run), `git checkout -f`, `git switch --discard-changes`,
-`git worktree remove --force`, `git rm -f`, `git stash drop`/`clear`, `find -delete`, and `git checkout` or `git restore` of `.`, `:/` or `*` (an unstage-only restore passes),
+`git worktree remove --force`, `git rm -f`, `git stash drop`/`clear`, `git read-tree --reset -u`,
+`git checkout-index -f`, `find -delete`, and `git checkout` or `git restore` of `.`, `:/` or `*` (an unstage-only restore passes),
 each in command position (starts; also past a wrapper such as `caffeinate -i` or `gtimeout 5`, or run by a runner
 such as `pnpm exec`, `npx`, `uv run`, `direnv exec .` or `op run --`: exec_positions()), so a mention such as `grep -rn "rm -rf"` passes. Branch
 deletion (`git push --delete`, `git push origin :branch`) and `git stash push -f` pass. It also asks before an
@@ -1192,6 +1193,11 @@ def destroys(words, pos=None, env=False):
         if sub == "switch" and (force or any(long(x, "--discard-changes") for x in rest)):
             return True
         if sub == "rm" and force:  # `-f` removes files with uncommitted changes
+            return True
+        if sub == "checkout-index" and force:
+            return True
+        if sub == "read-tree" and any(long(x, "--reset", 5) for x in rest) and any(short(x, "u") for x in rest) and not any(
+                long(x, "--dry-run", 3) or short(x, "n") for x in rest):
             return True
         if sub == "stash" and rest[:1] in (["drop"], ["clear"]):
             return True

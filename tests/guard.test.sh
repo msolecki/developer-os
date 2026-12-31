@@ -3933,6 +3933,23 @@ kubectl > get delete pods
 kubectl get pods && kubectl delete pods x
 kubectl get pods -o name | xargs kubectl delete
 EOF
+# GUARD-74: git plumbing that overwrites uncommitted changes as `git reset --hard` does
+table ask 'guard:destroy' <<'EOF'
+git read-tree --reset -u HEAD
+git read-tree -vu --reset HEAD
+git checkout-index -f -a
+git checkout-index --force --all
+git checkout-index -af
+EOF
+table pass '' <<'EOF'
+git read-tree HEAD
+git read-tree --reset HEAD
+git read-tree --reset -u -n HEAD
+git read-tree --reset -u --dry-run HEAD
+git checkout-index -a
+git checkout-index -f --help
+echo git checkout-index -f -a
+EOF
 
 [ $fail -eq 0 ] && echo "guard: all passed (shard $shard, $case_no cases in all)"
 exit $fail
