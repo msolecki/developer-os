@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/index.md@7f972357713a">
+<meta name="dos-source" content="docs/index.md@485a9be2d2ee">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -44,7 +44,7 @@
 
   <main id="main" class="prose">
     <h1 id="developer-os--documentation-index">developer-os - documentation index</h1>
-    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/index.md">docs/index.md</a></span><span>Verified 2026-12-23</span></p>
+    <p class="doc-meta"><span>Source: <a href="https://github.com/msolecki/developer-os/blob/main/docs/index.md">docs/index.md</a></span><span>Verified 2026-12-31</span></p>
     <p>developer-os is a Markdown-only Claude Code plugin. These documents describe the plugin as it is in
 this repository.</p>
     <p>Each row routes a task to the one document to read first. Documents link to the source file that
@@ -84,9 +84,7 @@ document and the source disagree, the source wins and the document is a defect.<
 <li>Technical documentation is in English. Every document under <code>docs/</code> starts with the frontmatter
 above: <code>status</code> (<code>current</code>, <code>draft</code> or <code>deprecated</code>), <code>owner</code>, and <code>last-verified</code>, the day it was
 checked against the code.</li>
-<li>Cite files and section headings, not line numbers; line numbers move with every edit. The one exception is
-<a href="reference/conventions.html">reference/conventions.md</a>, whose <code>file:line</code> format the docs standard requires and
-docs-sync checks for drift.</li>
+<li>Cite files and section headings, functions or check stages, not line numbers; line numbers move with every edit.</li>
 <li>A reference page adds what no other page says and links the rest; it ends with a <code>## Related</code> list.</li>
 <li>Plans live in <code>docs/plans/</code>, which is git-ignored, and are deleted when the task is done.</li>
 <li><code>scripts/check.sh</code> enforces this frontmatter, and checks every relative link in these files and every <code>developer-os:&lt;name&gt;</code>
