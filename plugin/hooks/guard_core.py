@@ -1411,6 +1411,21 @@ def infra_dry(name, rest):
     return bool(runs) and runs[-1]
 
 
+KUBE_READS = {"auth", "get", "describe", "logs", "explain"}
+KUBE_VALUE = {"-n", "--namespace", "--context", "--cluster", "--user", "--kubeconfig", "-s", "--server", "--as"}
+
+
+def kube_reads(rest):
+    """`kubectl` whose first operand is a read verb (`auth can-i delete pods`). A word after an option that is not known
+    to take a value or to stand alone may be either, so it is no verb."""
+    k = 0
+    while k < len(rest) and rest[k].startswith("-"):
+        if rest[k] not in KUBE_VALUE and "=" not in rest[k]:
+            return False
+        k += 1 if "=" in rest[k] else 2
+    return k < len(rest) and rest[k] in KUBE_READS
+
+
 def infra(words, pos=None):
     """A command from INFRA in command position, also after RUNNERS; a dry run and a help flag pass."""
     for i in starts(words) if pos is None else pos:
@@ -1422,6 +1437,8 @@ def infra(words, pos=None):
             continue
         name, rest = words[i].rsplit("/", 1)[-1], words[i + 1:]
         if helps(rest, INFRA_HELP_VALUE.__contains__, INFRA_HELP.get(name, ("--help",))) or infra_dry(name, rest):
+            continue
+        if name == "kubectl" and kube_reads(rest):
             continue
         ops = [x for k, x in enumerate(rest) if not x.startswith("-") and (k == 0 or rest[k - 1] not in INFRA_VALUE)]
         flags = {x.split("=")[0] for x in rest if x.startswith("-")}

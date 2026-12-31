@@ -3914,6 +3914,25 @@ git commit -m x
 cd app && git commit -m x
 sh -c "git commit -m x"
 EOF
+# GUARD-73: a kubectl read verb as the first operand deletes nothing; a verb that may be an option's value does not count
+table pass '' <<'EOF'
+kubectl auth can-i delete pods
+kubectl -n prod auth can-i delete pods
+kubectl --context=prod get pods delete
+kubectl describe pod delete
+kubectl logs delete
+kubectl explain delete
+EOF
+table ask 'infrastructure' <<'EOF'
+kubectl delete pods
+kubectl -n get delete pods
+kubectl --as get delete pods
+kubectl --unknown get delete pods
+kubectl --context get delete pods
+kubectl > get delete pods
+kubectl get pods && kubectl delete pods x
+kubectl get pods -o name | xargs kubectl delete
+EOF
 
 [ $fail -eq 0 ] && echo "guard: all passed (shard $shard, $case_no cases in all)"
 exit $fail
