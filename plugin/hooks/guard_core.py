@@ -2077,8 +2077,13 @@ def temp_roots():
 
 
 def disposable(op):
-    """An `rm -rf` operand inside a temp root or an ignored REGEN dir; with `$X` the view reads `/tmp/X`, so none is."""
-    if not op or LINE["vars"] or re.search(r"[*?\[\]~]|(^|/)\.\.(/|$)", op):
+    """An `rm -rf` operand inside a temp root, a directory the line made with `mktemp -d` or an ignored REGEN dir; with `$X`
+    the view reads `/tmp/X`, so none is (see rm_expansions())."""
+    if not op or LINE["hidden"] or re.search(r"[*?\[\]~]|(^|/)\.\.(/|$)", op):
+        return False
+    if op.split("/", 1)[0] in LINE["made"]:
+        return True
+    if op in LINE["glued"]:
         return False
     cwd = LINE["cwd"]
     here = resolve(cwd) if isinstance(cwd, str) and os.path.isabs(cwd) and os.path.isdir(cwd) else None
@@ -2096,7 +2101,8 @@ def disposable(op):
     real, roots = resolve(p), temp_roots()
     if real in roots or (here and (here + "/").startswith(real.rstrip("/") + "/")):  # a root, cwd or above it
         return False
-    inside = bool(here) and real.startswith(here + "/")
+    # a temp root as the working directory is no project of its own; a relative operand still asks there
+    inside = bool(here) and real.startswith(here + "/") and not (here in roots and os.path.isabs(op))
     if not inside and any(real.startswith(r + "/") for r in roots):
         return True
     return inside and os.path.basename(os.path.normpath(p)) in REGEN and regen_ignored(real)
@@ -3255,6 +3261,28 @@ def temp_vars(s):
                 and not any(use.search(q) for q in quoted)):
             found.add(name)
     return frozenset(found)
+
+
+GLUED_MAX = 4096  # disposable() searches these words once per operand
+
+
+def rm_expansions(flat):
+    """What disposable() needs to know of the line's expansions, which the views drop: `hidden`, one that may name any path;
+    `made`, the temp_vars() names; `glued`, the words that hold a `$?`, `$$`, `$!` or a made name, as a view reads them:
+    `node_modules$$` reads `node_modules`, so such a word is no literal operand."""
+    s = decoded(TMPDIR_REF.sub("TMPDIR", flat))
+    if s is None:
+        return {"hidden": True, "made": frozenset(), "glued": ""}
+    made = temp_vars(decoded(flat) or "")
+    known = r"(?<!\\)\$[?$!]"
+    if made:
+        names = "|".join(sorted(made))
+        s = re.sub(r"(?<![\w$-])(?:%s)=\"?\$\(mktemp -d(?: -t [\w.-]+)?\)" % names, "", s)
+        known += r"|\$(?:(?:%s)(?!\w)|\{(?:%s)\})" % (names, names)
+    known = re.compile(known)
+    words = [re.sub(r"[\"'\\${},]", "", w) for w in re.split(r"[\s;&|()<>`]+", s) if "$" in w and known.search(w)]
+    glued = "\n".join(words)
+    return {"hidden": EXPANSION.search(known.sub("", s)) is not None or len(glued) > GLUED_MAX, "made": made, "glued": glued}
 
 
 def scratch(path):
@@ -5396,6 +5424,7 @@ def main():
     LINE.update(cwd=safe(hook_cwd, raw), tmpdir=TMPDIR_REF.search(flat) is not None,
                 vars=re.search(r"[$`]", TMPDIR_REF.sub("", flat)) is not None,
                 pushvar=push_var(flat.replace("\\\\\\n", "")))
+    LINE.update(rm_expansions(flat) if LINE["vars"] else {"hidden": False})
     cmd = continued(messages(cmd), True)
     # Read after messages(): a commit message that names push.default is no config the push reads.
     LINE["pushcfg"] = re.search(r"push\.default", cmd, re.I) is not None

@@ -4015,6 +4015,51 @@ pnpm exec playwright test --grep add to cart
 echo " npm test -t "; npm install zod; " x "
 echo $'\' npm test -t "' ; npm install zod; echo "a"
 EOF
+# GUARD-70: `$?`, `$$`, `$!` and a directory the line made with `mktemp -d` hide no operand; any other expansion may
+table pass '' <<'EOF'
+rm -rf /tmp/x; echo $?
+rm -rf /tmp/x; echo "exit=$?"
+rm -rf /tmp/x & echo $!
+mkdir /tmp/y-$$; rm -rf /tmp/x
+d=$(mktemp -d); rm -rf "$d"
+d=$(mktemp -d) && cp a.ts $d/ && rm -rf ${d}/sub "$d/x"
+d="$(mktemp -d)"; echo x > "$d/f"; rm -rf "$d"; echo "exit=$?"
+EOF
+table ask 'guard:destroy' <<'EOF'
+rm -rf src; echo $?
+rm -rf /tmp/x; echo $HOME
+rm -rf /tmp/x; echo $? $(pwd)
+rm -rf /tmp/x$$
+rm -rf /tmp/x-$?
+rm -rf $TMPDIR/x$$
+rm -rf /tmp/x; echo \$$X
+rm -rf "$d"
+rm -rf "$d"; d=$(mktemp -d)
+d=$(mktemp -d); rm -rf "$d" src
+d=$(mktemp -d); rm -rf $d/../x
+d=$(mktemp -d); rm -rf $d/*
+d=$(mktemp -d); d=src; rm -rf $d
+d=$(mktemp -d); rm -rf d
+d=$(mktemp -d); rm -rf $dd
+d=$(mktemp -d); rm -rf "$d/$X"
+d=$(mktemp -d); rm -rf ${d%/*}
+d=$(mktemp -d ./x.XXXX); rm -rf $d
+d=$(mktemp -d); rm -rf /tmp/x$d
+d=$(echo src); rm -rf "$d"
+false && d=$(mktemp -d); rm -rf $d
+rm -rf /tmp/x $(mktemp -d)
+EOF
+rx=$(mktemp -d) && mkdir -p "$rx/app/node_modules" && git init -q "$rx/app" && printf 'node_modules*\n' > "$rx/app/.gitignore"
+check pass "$(fcw "$rx/app" 'rm -rf node_modules; echo $?')"
+for c in 'rm -rf node_modules$$' 'rm -rf \"node_modules\"$$' "rm -rf $rx/app/src; echo \$?"; do
+  check ask "$(fcw "$rx/app" "$c")" "guard:destroy"
+done
+rm -rf "$rx"
+# a temp root as the working directory is no project: an absolute operand below it passes
+check pass "$(fcw /tmp 'rm -rf /tmp/x; echo $?')"
+for c in 'rm -rf x' 'rm -rf /tmp' 'rm -rf /tmp/../x'; do
+  check ask "$(fcw /tmp "$c")" "guard:destroy"
+done
 # FLOW-82: git-flow's shared branch
 table ask 'guard:push-default' <<'EOF'
 git push origin develop

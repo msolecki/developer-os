@@ -208,7 +208,8 @@ fi
 if [ -n "${CHECK_TEST_COPY:-}" ]; then
   echo "SKIP padded push and git lines: inside tests/check.test.sh"
 else
-  for w in 'push ' 'git ' 'git commit -m '; do
+  # The last three: test_names() over many quoted names and unclosed quotes, rm_expansions() over many `$?` words.
+  for w in 'push ' 'git ' 'git commit -m ' '; npm test -t "a b" ' 'npm test -t " ' 'x=$? '; do
     out=$(python3 -c "import json,resource,subprocess,sys
 c = 'echo ' + sys.argv[3] * (125000 // len(sys.argv[3])) + '; rm -rf ~/x'
 try:
