@@ -361,10 +361,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   open-pr does. In someone else's repository each names the commands it would run and waits for your yes; your own
   project gets no new question (SEC-42).
 - In a repository that is not trusted, open-pr, pr-cycle, fix-pr, code-review, bug-triage and parallel-lanes run
-  `lanes.py programs` and wait for your yes before a git command can start what it names: the program keys of its git
-  config it knows (hooks, filters, merge and diff drivers, fsmonitor, signing, ssh, credential helpers and more), every
-  include and every nested repository. The list is best-effort. A lane also starts with `core.fsmonitor` off, and
-  parallel-lanes' script, session-retro's state check and docs-sync's moved-reference probe no longer let git fetch
+  `lanes.py programs` and wait for your yes before a git command can start what it names: every key of its git config
+  that is not on a short list of keys that start nothing, every executable hook file and every nested repository,
+  submodule git directories included. Git runs there with hook files off unless your yes named the hooks. A lane also
+  starts with `core.fsmonitor` off, and parallel-lanes' script, session-retro's state check and docs-sync's moved-reference probe no longer let git fetch
   lazily in a partial clone (SEC-38).
 - parallel-lanes: in a repository you do not trust, a lane starts and resumes without the project's settings, hooks and
   MCP servers. `lanes.json` has a new `trusted` key; a file without it counts as not trusted (SEC-37).

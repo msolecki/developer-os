@@ -56,12 +56,14 @@ Never include the content of a vault or a secret. Describe it instead.
   config can also name a smudge filter and, from git 2.54 on, a hook, which run when parallel-lanes adds a worktree,
   and a merge driver, which runs when it previews conflicts or integrates. In a repository you called not trusted,
   parallel-lanes, open-pr, pr-cycle, fix-pr, code-review and bug-triage first run `lanes.py programs` and wait for your
-  yes to what it names. It reads the repository's local and worktree git config for known keys that start a program
-  (hooks, filters, merge and diff drivers, `core.fsmonitor`, signing, ssh, pager, editor, credential and remote helpers,
-  trailer commands, `!` aliases, `ext::` urls) or allow such a transport (`protocol.*.allow`), and names every include
-  and every nested repository in the index, whose own config it does not read. The list is best-effort: a key it does
-  not know is not named, and it does not read hook files or the config of a repository git does not track. All three scripts
-  turn `log.showSignature` and `core.fsmonitor` off, so none starts a signature program or a file-system monitor.
+  yes to what it names. It reads the repository's local and worktree git config and names every key except those on a
+  short list that start nothing: repository format and file-system settings of `core.*` and `extensions.*`,
+  `core.fsmonitor` and `core.untrackedcache` with a plain boolean, a remote's fetch settings, a branch's upstream and
+  description, a submodule's `active`, a remote or submodule url that is https, ssh, git or scp-like, `user.name`,
+  `user.email` and `lfs.repositoryformatversion`. So a harmless setting outside that list is named too. It also names every
+  executable hook file in the git directory, every submodule git directory below `modules/` and every nested repository in the
+  index; the config of a nested repository is read by a run of its own. It does not read git's old `.git/remotes/` and
+  `.git/branches/` files, or a repository in a directory git does not track. All three scripts turn `log.showSignature` and `core.fsmonitor` off, so none starts a signature program or a file-system monitor.
 - Updates come from this Git repository through the Claude Code plugin marketplace: each update
   installs the latest release tag. An update can change `plugin/hooks/hooks.json` and the
   hook scripts, which run in every session. Review the diff between the two release tags before you

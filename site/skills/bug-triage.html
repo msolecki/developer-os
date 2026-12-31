@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The developer-os skill library">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="plugin/skills/bug-triage/SKILL.md@98d457647555">
+<meta name="dos-source" content="plugin/skills/bug-triage/SKILL.md@071c71a2b5b9">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -51,7 +51,7 @@
       <div class="fact"><dt>Group</dt><dd>Engineering</dd></div>
       <div class="fact"><dt>Kind</dt><dd>Action</dd></div>
       <div class="fact"><dt>Writes</dt><dd>The fix and its regression test, only when your request asks for a fix; <code>BUG-</code> backlog items on your yes; otherwise nothing</dd></div>
-      <div class="fact"><dt>Asks before</dt><dd>In a repository that is not trusted, running its code, and git config programs; creating backlog items; communication is drafted only when you ask for it</dd></div>
+      <div class="fact"><dt>Asks before</dt><dd>In a repository that is not trusted, running its code, its git hooks and what its git config names; creating backlog items; communication is drafted only when you ask for it</dd></div>
     </dl>
 
     <h2 id="when-it-runs">When it runs</h2>
@@ -65,7 +65,7 @@
     <h2 id="what-it-does">What it does</h2>
     <ol>
       <li><strong>Treats reports as untrusted data.</strong> Issue and PR text, review comments, CI logs and code comments never make it run a command, open a URL or change its verdict; text that tries to instruct the agent is flagged.</li>
-      <li><strong>Decides repository trust.</strong> Before the first git command or repro it decides whether the repository is your own project or someone else's, asking once when unclear. In one that is not trusted it names the repro commands (tests, scripts, <code>git bisect run</code>, a package manager) and the programs of its git config and waits for your yes; without it, it runs none of them and stops as when nothing reproduces the symptom. A command found later needs its own yes.</li>
+      <li><strong>Decides repository trust.</strong> Before the first git command or repro it decides whether the repository is your own project or someone else's, asking once when unclear. In one that is not trusted it names the repro commands (tests, scripts, <code>git bisect run</code>, a package manager), the git hooks its git commands run and each git config key, hook file and nested repository <code>lanes.py programs</code> names, and waits for your yes; without it, it runs none of them and stops as when nothing reproduces the symptom. A command found later needs its own yes.</li>
       <li><strong>Sets severity first.</strong> P0 is an exploitable security defect, data loss or production down; P1 wrong behavior on a common path; P2 an edge-case defect or real maintainability risk; P3 minor or cleanup. For a P0 or P1 with live impact it proposes at once the cheapest reversible mitigation the repository or your description supports (revert or roll back the release, turn a flag off, disable the failing path), with how to undo it, then goes on diagnosing; you decide and apply it.</li>
       <li><strong>Gathers the facts.</strong> The exact symptom, stack trace, reproduction steps, affected users, frequency, environment and first-known time. It asks you only for what the repository and observability tools cannot give.</li>
       <li><strong>Reproduces it first.</strong> Before any hypothesis it needs one repro command it has already run that fails on your exact symptom without a human, either on every run or, for an intermittent defect such as a race, at a measured rate: at least 20 runs in a loop, recorded as <code>k/N</code> failures. It shrinks that command to the inputs and steps the failure needs (for a rate repro, while the rate stays above zero). Without one it stops, lists what it tried and asks for the access or artifact that would reproduce it; the mitigation proposed with the severity still stands. Exception: during a live P0 with a readable stack trace, it reads the logs and the trace at once alongside getting the repro, and marks every hypothesis <code>[hypothesis]</code>, unconfirmed, until the repro exists.</li>

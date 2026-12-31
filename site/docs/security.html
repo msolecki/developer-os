@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="SECURITY.md@79b886ef768e">
+<meta name="dos-source" content="SECURITY.md@08ec59aff120">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -94,12 +94,14 @@ its <code>.git</code> directory can carry one (a clone does not), and these scri
 config can also name a smudge filter and, from git 2.54 on, a hook, which run when parallel-lanes adds a worktree,
 and a merge driver, which runs when it previews conflicts or integrates. In a repository you called not trusted,
 parallel-lanes, open-pr, pr-cycle, fix-pr, code-review and bug-triage first run <code>lanes.py programs</code> and wait for your
-yes to what it names. It reads the repository's local and worktree git config for known keys that start a program
-(hooks, filters, merge and diff drivers, <code>core.fsmonitor</code>, signing, ssh, pager, editor, credential and remote helpers,
-trailer commands, <code>!</code> aliases, <code>ext::</code> urls) or allow such a transport (<code>protocol.*.allow</code>), and names every include
-and every nested repository in the index, whose own config it does not read. The list is best-effort: a key it does
-not know is not named, and it does not read hook files or the config of a repository git does not track. All three scripts
-turn <code>log.showSignature</code> and <code>core.fsmonitor</code> off, so none starts a signature program or a file-system monitor.</li>
+yes to what it names. It reads the repository's local and worktree git config and names every key except those on a
+short list that start nothing: repository format and file-system settings of <code>core.*</code> and <code>extensions.*</code>,
+<code>core.fsmonitor</code> and <code>core.untrackedcache</code> with a plain boolean, a remote's fetch settings, a branch's upstream and
+description, a submodule's <code>active</code>, a remote or submodule url that is https, ssh, git or scp-like, <code>user.name</code>,
+<code>user.email</code> and <code>lfs.repositoryformatversion</code>. So a harmless setting outside that list is named too. It also names every
+executable hook file in the git directory, every submodule git directory below <code>modules/</code> and every nested repository in the
+index; the config of a nested repository is read by a run of its own. It does not read git's old <code>.git/remotes/</code> and
+<code>.git/branches/</code> files, or a repository in a directory git does not track. All three scripts turn <code>log.showSignature</code> and <code>core.fsmonitor</code> off, so none starts a signature program or a file-system monitor.</li>
 <li>Updates come from this Git repository through the Claude Code plugin marketplace: each update
 installs the latest release tag. An update can change <code>plugin/hooks/hooks.json</code> and the
 hook scripts, which run in every session. Review the diff between the two release tags before you

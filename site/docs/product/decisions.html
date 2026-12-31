@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@00de3405d418">
+<meta name="dos-source" content="docs/product/decisions.md@4483c54937eb">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -845,9 +845,10 @@ integration branch instead of a PR per unit, and a budget named per lane.</li>
 <li><strong>Amended 2026-12-31:</strong> a lane of a repository that is not trusted runs with <code>--setting-sources user
 --strict-mcp-config</code>, on launch and resume, because <code>claude -p</code> shows no trust dialog and would run the project's
 hooks and <code>.mcp.json</code> servers. <code>trusted</code> in <code>lanes.json</code> holds the decision; a missing one means not trusted. The
-cost: such a lane also lacks the user's own MCP servers. In such a repository the skill names the programs it finds in its
-git config, every include there and every nested repository (<code>lanes.py programs</code>, a best-effort list) and stops for a
-yes; it asks and does not refuse. It asks again at status, resume, integrate and clean for one the user has not
+cost: such a lane also lacks the user's own MCP servers. In such a repository the skill names every key of its git
+config that is not on a short list of keys that start nothing, every executable hook file and every nested repository
+(<code>lanes.py programs</code>) and stops for a yes. A list of the keys that do start a program was tried first and missed
+some; the cost of the inverse is a question about a harmless setting such as <code>pull.rebase</code>. It asks and does not refuse. It asks again at status, resume, integrate and clean for one the user has not
 approved in that session (SEC-37, SEC-38).</li>
 <li><strong>Amended 2026-12-31:</strong> the lane's tool list no longer names bare <code>Read</code>, <code>Edit</code> and <code>Write</code>: such a rule approves
 any path. A real <code>claude -p</code> run on 2026-12-31 showed that a lane without a bare <code>Write</code> rule is refused a write
