@@ -1423,7 +1423,10 @@ KUBE_VALUE = {"-n", "--namespace", "--context", "--cluster", "--user", "--kubeco
 
 def kube_reads(rest):
     """`kubectl` whose first operand is a read verb (`auth can-i delete pods`). A word after an option that is not known
-    to take a value or to stand alone may be either, so it is no verb."""
+    to take a value or to stand alone may be either, so it is no verb. Nor is any word on a line with an expansion: an
+    empty `$x` leaves the next word in its place (`kubectl -n $ns get delete pods`)."""
+    if LINE["vars"] or LINE["tmpdir"]:
+        return False
     k = 0
     while k < len(rest) and rest[k].startswith("-"):
         if rest[k] not in KUBE_VALUE and "=" not in rest[k]:
@@ -1962,16 +1965,21 @@ TEST_EXCLUDE = lazy_regex(r"(?m)\b(?:testPathIgnorePatterns|modulePathIgnorePatt
 
 def doc_file(path):
     """A Markdown file under a project's `docs/` or `doc/` (`docs/specs/x.md`), which is no test. Only a relative path on a
-    line without expansions: a view reads `$docs/x` as `docs/x`. `tests/docs/x.md` is a fixture, so it stays a test."""
+    line without expansions, since a view reads `$docs/x` as `docs/x`, and without a change of directory, which may lead
+    into the tests (`cd tests && rm docs/x.md`). `tests/docs/x.md` is a fixture, so it stays a test."""
+    if LINE["vars"] or LINE["cd"] or LINE["elsewhere"]:
+        return False
     parts = path.split("/")
     first = next((p for p in parts[:-1] if p in TEST_DIRS or p in ("docs", "doc")), None)
-    return path.endswith(".md") and first in ("docs", "doc") and not (LINE["vars"] or path[0] in "/~" or ".." in parts)
+    return path.endswith(".md") and first in ("docs", "doc") and not (path[0] in "/~" or ".." in parts)
 
 
 def drops_tests(words, pos=None):
     """`rm`/`git rm` of a test file, or `mv` of one to `.bak`, `.disabled` or `.skip`; temp paths and doc_file() pass."""
+    moved = any(w.startswith(("-C", "--chdir")) for w in words)  # `git -C tests`, `env -C tests`: see doc_file()
+
     def test(path):
-        return TEST_PATH.search(path) and not doc_file(path)
+        return TEST_PATH.search(path) and (moved or not doc_file(path))
     pos = starts(words) if pos is None else pos
     for i in pos:
         name = words[i].rsplit("/", 1)[-1]
@@ -2081,7 +2089,7 @@ def disposable(op):
     the view reads `/tmp/X`, so none is (see rm_expansions())."""
     if not op or LINE["hidden"] or re.search(r"[*?\[\]~]|(^|/)\.\.(/|$)", op):
         return False
-    if op.split("/", 1)[0] in LINE["made"]:
+    if op in LINE["made"]:  # the bare variable only: when mktemp fails it is empty, and `$d/x` names `/x`
         return True
     if op in LINE["glued"]:
         return False
@@ -2295,6 +2303,8 @@ def scan_cost(line):
 
 # Commands that may run text as code (`echo "npm i x" | sh`), with RUN_SHELL, RUN_INTERP and REMOTE.
 TEXT_RUNNERS = {"eval", "source", ".", "xargs", "parallel", "su", "script", "trap", "alias"}
+# Commands that hand the text they read to a shell (`| at now`, `| make -f -`).
+LATE_RUNNERS = {"at", "batch", "make", "gmake"}
 # Commands that run git hooks, directly or through a package script (`pnpm commit --no-verify`).
 HOOK_RUNNERS = {"git", "pre-commit", "prek", "lefthook", "husky", "npm", "pnpm", "yarn", "bun", "npx"}
 
@@ -2314,9 +2324,10 @@ def feeds(names):
 
 
 def feeds_line(line):
-    """feeds() over the commands of every segment."""
+    """feeds() over the commands of every segment, LATE_RUNNERS included."""
     segs = map(split_words, re.split(r"[;&|()`]", line))
-    return feeds({words[i].rsplit("/", 1)[-1] for words in segs for i in exec_positions(words)})
+    names = {words[i].rsplit("/", 1)[-1] for words in segs for i in exec_positions(words)}
+    return feeds(names) or bool(names & LATE_RUNNERS)
 
 
 def shell_fed(line):
@@ -3040,16 +3051,43 @@ def texts(s):
     return s
 
 
-PM_START = lazy_regex(r"(?:^|(?<=[\s;&|(]))(?:[^\s;&|()<>\"'`]*/)?(?:npm|pnpm|yarn|bun)(?=\s)")
+# A package manager that is the command of its segment, past plain `NAME=value` words.
+PM_START = lazy_regex(r"(?:^|(?<=[;&|(])|(?<=\n)(?<!\\\n))[ \t]*(?:[A-Za-z_]\w*=[\w./:@%+,-]*[ \t]+)*"
+                      r"(?:[^\s;&|()<>\"'`=]*/)?(?:npm|pnpm|yarn|bun)(?=\s)")
 TEST_WORD = lazy_regex(r"(?:.*/)?(?:test(?::[\w:.-]+)?|jest|vitest|playwright)")
 TEST_NAME = lazy_regex(r"(-t|--grep|--testNamePattern)(=?)(.*)", re.S)
 # What puts the quotes of QUOTED_SPAN out of step with the shell, or runs a part of a quoted word.
 QUOTES_UNSURE = lazy_regex(r"\$[('\"]|`|<<")
+# A character that means something to a shell which reads the quoted name again.
+NAME_UNSAFE = lazy_regex(r"[;&|()<>$`\\\n]")
+# Redirects that write no file: a descriptor copy and `/dev/null`.
+NO_FILE = lazy_regex(r"(?:>&\s*(?:\d+-?|-)|&?>>?\s*/dev/null)(?![^\s;&|()])")
+
+
+def runs_variable(s):
+    """A variable or substitution in command position (`| ${RUNNER}`), which may be any command. s is the shell's text."""
+    if "$" not in s:
+        return False
+    for seg in re.split(r"[;&|()`\n]", s):
+        if "$" in seg:
+            words = [w for w in unredirected(re.sub(r"[\"'\\]", "", seg).split()) if w not in ("{", "}")]
+            if any("$" in words[i] and not ASSIGN_WORD.fullmatch(words[i]) for i in exec_positions(words)):
+                return True
+    return False
+
+
+def rereads(s):
+    """Whether anything on the line may read its text again as code: a word that names a shell, an interpreter or another
+    feeder, wherever it stands, an unknown command or a redirect into a file. s is the shell's text."""
+    names = {w.rsplit("/", 1)[-1].lower() for w in re.split(r"[\s;&|()<>`{}=,]+", re.sub(r"[\"'\\$]", "", s))}
+    return feeds(names) or bool(names & (LATE_RUNNERS | {"watch"})) or ">" in NO_FILE.sub("", s) or runs_variable(s)
 
 
 def test_names(s):
     """The quoted name of the test to run (`npm test -- -t "remove item"`) becomes `x`: the runner gets it as one argument.
-    Only one with a space in it, which no package manager reads as a subcommand, after a test runner's word."""
+    Only one with a space and no NAME_UNSAFE character in it, which no package manager reads as a subcommand, on a line
+    where nothing rereads() it. The test runner's word comes right after the package manager, its options, `run` or `exec`:
+    a later `test` is another program's argument (`pnpm exec ssh test -t "rm -rf build now"`)."""
     if not PM_START.search(s) or QUOTES_UNSURE.search(s):
         return s
     spans = [m.span() for m in QUOTED_SPAN.finditer(s) if m.group(0)[0] != "\\"]
@@ -3060,6 +3098,8 @@ def test_names(s):
         if m.start() < last or (at < len(spans) and spans[at][0] < m.end()):  # read already, or text in quotes
             continue
         p, runs_test, valued = m.end(), False, False
+        pm_values = CLI_VALUE.get(m.group(0).split()[-1].rsplit("/", 1)[-1], PM_VALUE)
+        runner, skip = True, False  # the next operand may be the runner; the next word is an option's value
         while True:
             w = WORD.match(s, p)
             if not w:
@@ -3067,15 +3107,21 @@ def test_names(s):
             p, word = w.end(), w.group(1)
             name = TEST_NAME.fullmatch(word)
             value = word if valued else name.group(3) if name and name.group(2) else ""
-            if runs_test and QUOTED.fullmatch(value) and re.search(r"\s", value):
+            if runs_test and QUOTED.fullmatch(value) and re.search(r"\s", value) and not NAME_UNSAFE.search(value):
                 out += [s[last:p - len(value)], "x"]
                 last = p
             valued = name is not None and not name.group(2) and not name.group(3)
-            runs_test = runs_test or TEST_WORD.fullmatch(word) is not None
+            if skip:
+                skip = False
+            elif runner and word.startswith("-"):
+                skip = word in pm_values
+            elif runner and word not in ("run", "exec"):
+                runner, runs_test = False, TEST_WORD.fullmatch(word) is not None
         if last < p:
             out.append(s[last:p])
             last = p
-    return "".join(out) + s[last:]
+    named = "".join(out) + s[last:]
+    return s if named == s or rereads(named) else named
 
 
 # Commands that never run the text they read: a quoted-delimiter heredoc into them is data (`gh` only without `api`).
@@ -3224,8 +3270,8 @@ TEMP_ASSIGN = lazy_regex(r"[ \t\n]*(?:export[ \t]+)?([A-Za-z_]\w*)=(\"?)\$\(mkte
                          r"(?:;|&&|\n|$)")
 PLAIN_ASSIGN = lazy_regex(r"[ \t\n]*(?:export[ \t]+)?(?!PATH=)[A-Za-z_]\w*=(?:[\w./:@%+,-]|'[^']*'|\"[^\"$`\\]*\")*[ \t]*"
                           r"(?:;|&&|\n)")
-# What may redefine `mktemp`, a name or TMPDIR behind the line's back.
-TEMP_UNSURE = lazy_regex(r"(?:^|[\s;&|()`])(?:source|eval|alias)(?=\s)|(?:^|[;&|()`\n{]|\b(?:then|do|else)\b)[ \t]*\.(?=\s)"
+# What may redefine `mktemp`, a name or TMPDIR behind the line's back, or split an unquoted `$name` into other paths (IFS).
+TEMP_UNSURE = lazy_regex(r"(?<!\w)IFS(?!\w)|(?:^|[\s;&|()`])(?:source|eval|alias)(?=\s)|(?:^|[;&|()`\n{]|\b(?:then|do|else)\b)[ \t]*\.(?=\s)"
                          r"|mktemp[ \t]*\(|\bfunction[ \t]+mktemp|(?<![$\w{])TMPDIR|\$\{TMPDIR(?!\})")
 
 
@@ -3363,7 +3409,8 @@ SEARCH_RUNS = lazy_regex(r"-[A-Za-z]*O|--op|--pre")
 
 def only_searches(words, pos):
     """Every command of the segment is a search or a diff, whose words are text (`grep -rn "eslint --fix"`, `git diff -u
-    HEAD -- test`), and no command on the line may run that text (LINE["feeds"])."""
+    HEAD -- test`), and nothing on the line may run that text: a feeder, a command substitution or a variable in command
+    position (LINE["feeds"])."""
     names = [words[i].rsplit("/", 1)[-1] for i in pos if words[i] not in KEYWORDS]
     return (bool(names) and not LINE["feeds"] and all(n in SEARCHES or n == "git" for n in names)
             and all(sub in GIT_READERS for sub, _ in git_subs(words, pos))
@@ -5450,7 +5497,8 @@ def main():
         view(cmd, ";", mask=True), view(cmd, " ", mask=True)]))
     LINE["cd"] = any(re.search(r"(?:^|[\s;&|()`])(?:cd|chdir|pushd|popd)(?:[\s;&|()`]|$)", v) for v in views)
     LINE["elsewhere"] = LINE["cd"] or any(map(git_elsewhere, views))
-    LINE["feeds"] = agent(raw) not in READ_ONLY | WRITERS or any(map(feeds_line, views))
+    LINE["feeds"] = (agent(raw) not in READ_ONLY | WRITERS or re.search(r"\$\(|`", plain) is not None
+                     or runs_variable(plain) or any(map(feeds_line, views)))
     for v in views:
         # Past the hook timeout Claude Code would run the command unchecked, so a slow one asks instead.
         if time.monotonic() - began > SCAN_SECONDS or scan_cost(v) > SCAN_COST:

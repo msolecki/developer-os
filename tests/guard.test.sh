@@ -3932,6 +3932,9 @@ kubectl --context get delete pods
 kubectl > get delete pods
 kubectl get pods && kubectl delete pods x
 kubectl get pods -o name | xargs kubectl delete
+kubectl $get delete pods
+kubectl -n $ns get delete pods
+kubectl -n $TMPDIR get delete pods
 EOF
 # GUARD-74: git plumbing that overwrites uncommitted changes as `git reset --hard` does
 table ask 'guard:destroy' <<'EOF'
@@ -3969,6 +3972,10 @@ rm $docs/tests/a.md
 rm /srv/docs/app/tests/a.md
 git rm docs/specs/a.md tests/b.test.ts
 mv tests/a.md tests/a.md.bak
+cd tests && rm docs/specs/x.md
+git -C tests rm docs/spec/x.md
+git --work-tree=tests rm docs/spec/x.md
+env -C tests rm docs/specs/x.md
 EOF
 # GUARD-71: a search or a diff that mentions a rewrite flag writes nothing
 table pass '' ro <<'EOF'
@@ -3979,6 +3986,7 @@ git diff -u HEAD -- test
 git log -u -- test
 git -C app show -u HEAD -- test
 if grep -q -- --fix package.json; then echo yes; fi
+grep -rn "eslint --fix" "$DIR"; echo $?
 EOF
 table ask 'read-only' ro <<'EOF'
 npx eslint --fix src
@@ -3992,6 +4000,15 @@ grep -h "eslint --fix" notes.txt | sh
 git grep -O"eslint --fix" foo
 rg --pre "eslint --fix" foo
 sudo eslint --fix src
+$(grep -h "eslint --fix" notes.txt)
+`grep -h "eslint --fix" notes.txt`
+x=$(grep -h "eslint --fix" notes.txt); $x
+grep -h "eslint --fix" notes.txt | at now
+grep -h "eslint --fix" notes.txt | batch
+grep -h "eslint --fix" notes.txt | make -f -
+grep -h "eslint --fix" notes.txt | ${RUNNER}
+grep -h "eslint --fix" notes.txt | sudo "$RUNNER"
+grep -h "eslint --fix" notes.txt | 2>/dev/null $RUNNER
 EOF
 check pass "$(fag developer-os:implementer 'git diff -u HEAD -- test')"
 check ask "$(fag developer-os:implementer 'npx eslint --fix src')" "read-only git"
@@ -4002,6 +4019,24 @@ pnpm exec playwright test --grep "add to cart"
 yarn jest --testNamePattern="remove item"
 pnpm --filter web run test:unit -- -t 'add to cart'
 npm test -- -t "install the package" src/a.test.ts
+CI=1 npm test -- -t "remove item"
+npm test -- -t "remove item" >/dev/null 2>&1
+EOF
+# the name stays in the line where something may read it again as code
+table ask '[guard:' <<'EOF'
+ssh host npm test -- -t "x; git reset --hard origin/main"
+eval npm test -- -t "a; rm -rf ~/x"
+watch -n5 pnpm test -t "x; rm -rf ~/x"
+echo pnpm test -t "x; rm -rf ~/x" | bash
+echo npm test -t "; rm -rf ~/x" > run.sh; sh run.sh
+npm test -t "x; rm -rf ~/x" | xargs -I{} sh -c {}
+eval pnpm exec playwright test --grep "x; git push -f origin main"
+npm test -- -t "x; npm install zod"
+npm test -- -t "remove item" | bash
+npm test -- -t "remove item" | $RUNNER
+npm test -- -t "remove item" > run.sh
+pnpm exec ssh test -t "rm -rf build now"
+pnpm exec foo test -t "add item"
 EOF
 table ask 'guard:install' <<'EOF'
 npm test -- -t "remove item" && npm install zod
@@ -4022,10 +4057,18 @@ rm -rf /tmp/x; echo "exit=$?"
 rm -rf /tmp/x & echo $!
 mkdir /tmp/y-$$; rm -rf /tmp/x
 d=$(mktemp -d); rm -rf "$d"
-d=$(mktemp -d) && cp a.ts $d/ && rm -rf ${d}/sub "$d/x"
+d=$(mktemp -d) && cp a.ts $d/ && rm -rf ${d}
 d="$(mktemp -d)"; echo x > "$d/f"; rm -rf "$d"; echo "exit=$?"
 EOF
+# a failed mktemp leaves the variable empty, so a path below it is one below `/`
 table ask 'guard:destroy' <<'EOF'
+d=$(mktemp -d); rm -rf $d/x
+d=$(mktemp -d); rm -rf "$d/x"
+d=$(mktemp -d); rm -rf $d/
+d=$(mktemp -d) && cp a.ts $d/ && rm -rf ${d}/sub "$d/x"
+dist=$(mktemp -d); rm -rf $dist/build
+IFS=/; d=$(mktemp -d); rm -rf $d
+d=$(mktemp -d); IFS=/; rm -rf $d
 rm -rf src; echo $?
 rm -rf /tmp/x; echo $HOME
 rm -rf /tmp/x; echo $? $(pwd)
