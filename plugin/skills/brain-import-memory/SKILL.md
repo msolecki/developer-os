@@ -15,10 +15,10 @@ Use a vault path the user or the calling skill gave you in this conversation (re
 
 ## 2. Find the memory folder
 
-`<config>` is `C` as the first line below sets it: a `CLAUDE_CONFIG_DIR` inside the current repository, which a project's settings can set, is ignored (D5). Start every command that uses `$C` with that line.
+`<config>` is `C` as the first line below sets it: a `CLAUDE_CONFIG_DIR` inside the current repository, which a project's settings can set, is ignored (D5), and so is one that does not exist. Start every command that uses `$C` with that line.
 
 ```bash
-C=$CLAUDE_CONFIG_DIR; R=$(git rev-parse --show-toplevel 2>/dev/null); d=$(cd "$C" 2>/dev/null && pwd -P); while [ "$R" ] && [ "$d" ]; do [ "$d" -ef "$R" ] && C=; d=${d%/*}; done; C=${C:-$HOME/.claude}
+C=$CLAUDE_CONFIG_DIR; R=$(git rev-parse --show-toplevel 2>/dev/null); d=$(cd "$C" 2>/dev/null && pwd -P); [ "$d" ] || C=; while [ "$R" ] && [ "$d" ]; do [ "$d" -ef "$R" ] && C=; d=${d%/*}; done; C=${C:-$HOME/.claude}
 # all worktrees of a repository share one memory folder, named after the main checkout
 P=$(g=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && cd "$g/.." && pwd -P || pwd -P)
 M=$(jq -r '.autoMemoryDirectory // empty' "$C/settings.json" 2>/dev/null)
@@ -83,7 +83,7 @@ Apply which? A: all (recommended)  B: list numbers  C: none
 Show each `new` note in full and each `add` as a diff before asking. `covered` and `skip` lines need no answer. When auto memory is still on (the last command in step 2 did not print `false`), the list ends with the `setting` item; preview it without writing anything:
 
 ```bash
-C=$CLAUDE_CONFIG_DIR; R=$(git rev-parse --show-toplevel 2>/dev/null); d=$(cd "$C" 2>/dev/null && pwd -P); while [ "$R" ] && [ "$d" ]; do [ "$d" -ef "$R" ] && C=; d=${d%/*}; done; C=${C:-$HOME/.claude}
+C=$CLAUDE_CONFIG_DIR; R=$(git rev-parse --show-toplevel 2>/dev/null); d=$(cd "$C" 2>/dev/null && pwd -P); [ "$d" ] || C=; while [ "$R" ] && [ "$d" ]; do [ "$d" -ef "$R" ] && C=; d=${d%/*}; done; C=${C:-$HOME/.claude}
 S="$C/settings.json"; if jq -e . "$S" >/dev/null 2>&1; then jq '.autoMemoryEnabled = false' "$S" | diff "$S" -; else echo "no valid $S"; fi
 ```
 

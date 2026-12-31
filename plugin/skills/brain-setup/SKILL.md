@@ -9,10 +9,10 @@ compatibility: "Claude Code"
 
 Template: `${CLAUDE_PLUGIN_ROOT}/vault-template`. If that still reads as a literal `${...}`, the template is `../../vault-template` relative to this skill's base directory. Set `TPL` to that absolute path in every command; the Bash environment does not carry `CLAUDE_PLUGIN_ROOT`.
 
-Config directory `C`: start every command that uses `$C` with this line. It ignores a `CLAUDE_CONFIG_DIR` inside the current repository, which a project's settings can set and the readers of the vault path ignore (D5).
+Config directory `C`: start every command that uses `$C` with this line. It ignores a `CLAUDE_CONFIG_DIR` inside the current repository, which a project's settings can set and the readers of the vault path ignore (D5), and one that does not exist or cannot be entered.
 
 ```bash
-C=$CLAUDE_CONFIG_DIR; R=$(git rev-parse --show-toplevel 2>/dev/null); d=$(cd "$C" 2>/dev/null && pwd -P); while [ "$R" ] && [ "$d" ]; do [ "$d" -ef "$R" ] && C=; d=${d%/*}; done; C=${C:-$HOME/.claude}
+C=$CLAUDE_CONFIG_DIR; R=$(git rev-parse --show-toplevel 2>/dev/null); d=$(cd "$C" 2>/dev/null && pwd -P); [ "$d" ] || C=; while [ "$R" ] && [ "$d" ]; do [ "$d" -ef "$R" ] && C=; d=${d%/*}; done; C=${C:-$HOME/.claude}
 ```
 
 Edit `$C/CLAUDE.md` and `$C/settings.json` in place (they may be symlinks), never through `mv` or a full rewrite.
@@ -75,7 +75,7 @@ Show the edits as a diff and apply them only after the user approves:
 Bash calls do not keep variables: set `C`, `S` and `V` at the top of each call. Preview:
 
 ```bash
-C=$CLAUDE_CONFIG_DIR; R=$(git rev-parse --show-toplevel 2>/dev/null); d=$(cd "$C" 2>/dev/null && pwd -P); while [ "$R" ] && [ "$d" ]; do [ "$d" -ef "$R" ] && C=; d=${d%/*}; done; C=${C:-$HOME/.claude}
+C=$CLAUDE_CONFIG_DIR; R=$(git rev-parse --show-toplevel 2>/dev/null); d=$(cd "$C" 2>/dev/null && pwd -P); [ "$d" ] || C=; while [ "$R" ] && [ "$d" ]; do [ "$d" -ef "$R" ] && C=; d=${d%/*}; done; C=${C:-$HOME/.claude}
 S="$C/settings.json"; V='/abs/path/to/vault'; AM=true
 { cat "$S" 2>/dev/null || echo '{}'; } | jq --arg p "$V" --argjson am "$AM" '.permissions.additionalDirectories //= [] | if any(.permissions.additionalDirectories[]; . == $p) then . else .permissions.additionalDirectories += [$p] end | if $am then .autoMemoryEnabled = false else . end' > "$S.brain-setup" && diff -N "$S" "$S.brain-setup"
 ```
@@ -85,7 +85,7 @@ If `jq` is missing or `settings.json` is not valid JSON (the preview fails), rem
 After approval, in a new call:
 
 ```bash
-C=$CLAUDE_CONFIG_DIR; R=$(git rev-parse --show-toplevel 2>/dev/null); d=$(cd "$C" 2>/dev/null && pwd -P); while [ "$R" ] && [ "$d" ]; do [ "$d" -ef "$R" ] && C=; d=${d%/*}; done; C=${C:-$HOME/.claude}
+C=$CLAUDE_CONFIG_DIR; R=$(git rev-parse --show-toplevel 2>/dev/null); d=$(cd "$C" 2>/dev/null && pwd -P); [ "$d" ] || C=; while [ "$R" ] && [ "$d" ]; do [ "$d" -ef "$R" ] && C=; d=${d%/*}; done; C=${C:-$HOME/.claude}
 S="$C/settings.json"; V='/abs/path/to/vault'
 cat "$S.brain-setup" > "$S" && rm "$S.brain-setup"
 # replace an existing Brain vault: line (the user chose the new path in step 1), else append
