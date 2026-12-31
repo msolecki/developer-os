@@ -28,9 +28,10 @@ expect "a network module after a space and comma fails" fail "import ctypes is o
 expect "an indented from-import fails" fail "x.py:2: import from urllib.request is outside" 'if True:
     from urllib.request import urlopen'
 expect "a dotted allowlisted import passes" pass "" 'import os.path'
-expect "calendar, glob and the urllib.parse submodule pass" pass "" 'import calendar, glob
+expect "calendar and the urllib.parse submodule pass" pass "" 'import calendar
 import urllib.parse
 from urllib.parse import unquote'
+expect "glob, which nothing under plugin/ imports, fails" fail "x.py:1: import glob is outside" 'import glob'
 expect "bare urllib fails" fail "x.py:1: import urllib is outside" 'import urllib'
 expect "urllib.request fails" fail "import urllib.request is outside" 'import urllib.parse, urllib.request'
 expect "parse from the urllib package fails" fail "import from urllib is outside" 'from urllib import parse'

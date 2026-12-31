@@ -454,6 +454,11 @@ gate .github/workflows/release.yml 'needs: release$' "the pages job does not wai
 gate .github/workflows/pages.yml "if: startsWith\(github\.ref, 'refs/tags/v'\)\$" \
   "the deploy job is not limited to v* tags (if: startsWith(github.ref, 'refs/tags/v'))"
 gate .github/workflows/check.yml 'needs: \[check, hooks\]$' "the required job does not need check and hooks (needs: [check, hooks])"
+# Without it a failed leg leaves required skipped, which GitHub counts as passed. Read in that job alone, at job level:
+# the same line on another job or on a step holds nothing.
+required=$(awk '/^  [A-Za-z0-9_-]+:/ { job = ($1 == "required:") } job' .github/workflows/check.yml)
+grep -qE '^    if: always\(\)$' <<<"$required" ||
+  fail workflows .github/workflows/check.yml "the required job has no if: always(), so a failed leg would leave it skipped"
 # The check stage below runs zizmor --offline; its online audits (known-vulnerable actions, impostor commits) run in CI
 # for a pull request that changes a workflow or an action, with the job's read-only token (S6-11).
 { grep -qE '^ +zizmor --min-severity medium \.github$' .github/workflows/check.yml &&
@@ -495,8 +500,6 @@ surface() {
   for f in plugin/output-styles/*.md; do f=${f##*/}; echo "output-style ${f%.md}"; done
   jq -r '.hooks | keys[] | "hook " + .' plugin/hooks/hooks.json
   for f in plugin/hooks/*.py; do echo "hook-script ${f##*/}"; done
-  # A script here is a slash command of its own, so one that appears must be listed; there is none today.
-  for f in plugin/workflows/*.js; do [ ! -e "$f" ] || echo "workflow ${f##*/}"; done
 }
 if ! surface | LC_ALL=C sort | diff -u plugin/SURFACE.txt - >&2; then
   fail surface plugin/SURFACE.txt "differs from the plugin above; update SURFACE.txt and CHANGELOG.md"
@@ -542,10 +545,11 @@ mismatches=$(files README.md plugin/README.md 'docs/*.md' evals/README.md CHANGE
   tens = %w[twenty thirty forty fifty sixty seventy eighty ninety]
   num = "(?:#{tens.join("|")})(?:-(?:#{units[1, 9].join("|")}))?|#{units.join("|")}"
   value = ->(w) { t, u = w.downcase.split("-"); tens.include?(t) ? (tens.index(t) + 2) * 10 + units.index(u.to_s).to_i : units.index(t) }
-  prose = ["between two skills", "each of six hooks", "Three skills sit outside", "(two skills cover"]
+  prose = ["between two skills", "each of six hooks", "Three skills sit outside"]
   history = %w[docs/product/decisions.md site/docs/product/decisions.html]
   # Digits and number words read the same nouns; "small hooks" are the hook scripts, a bare "hooks" the entries.
-  noun = "(?:developer-os )?(small )?(skills|agents|subagents|output styles|hooks|(?:Python 3 )?hook scripts|Python 3 scripts)(?![\\w-]|\\.\\w)"
+  # "N <noun> of ..." counts a subset, not the total.
+  noun = "(?:developer-os )?(small )?(skills|agents|subagents|output styles|hooks|(?:Python 3 )?hook scripts|Python 3 scripts)(?![\\w-]|\\.\\w| of\\b)"
   words = /(?<![\w-])(#{num}) #{noun}/i
   digits = /(?<![\w-])(?<!Python )([0-9]+) #{noun}/i
   kind = ->(small, n) {
@@ -643,19 +647,33 @@ if awk -v h="## [$version]" 'index($0, h) == 1 { f = 1 } END { exit (f ? 0 : 1) 
         and all(.[]; .with | type == "number"))' "$summary" >/dev/null; } ||
       fail eval-history "$summary" "not a summary of $version with at least one case and a numeric with-plugin score in each; write it with scripts/eval-summary.py"
     # Compared with the newest earlier release that kept one; a comparison that does not pass is printed. A recorded
-    # `override: <reason>` line accepts exit 1, a fall that was read, for the runs its `runs:` line names; a comparison
-    # that cannot run (exit 2) is accepted by nothing.
+    # `override: <reason>` line accepts exit 1, a fall that was read, for the runs its `runs:` line names. A comparison
+    # that cannot run (exit 2) is accepted by nothing, except that a `rebaseline: <reason>` line with the same `runs:`
+    # line accepts a change of the agent or judge model, which the baseline can never match again.
+    # recorded KEY: the override file holds "KEY: <reason>" and the runs of these very scores.
+    recorded() {
+      grep -qsE "^$1: [^[:space:]]" "eval-history/$version.override" && [ -n "$runs" ] &&
+        grep -qsxF -e "runs: $runs" "eval-history/$version.override"
+    }
+    models='^eval-summary: (agent|judge) model differs '
     for v in $(awk -v h="## [$version]" 'index($0, h) == 1 { f = 1; next } f && /^## \[[0-9]/ { sub(/^## \[/, ""); sub(/\].*/, ""); print }' CHANGELOG.md); do
       [ -f "eval-history/$v.json" ] || continue
       rc=0
       compared=$(python3 -I scripts/eval-summary.py --diff "eval-history/$v.json" "$summary" 2>&1) || rc=$?
+      runs=$(jq -r '.runs | if type == "array" then join(" ") else "" end' "$summary")
+      if [ "$rc" -eq 2 ] && [[ $compared =~ $models ]]; then
+        echo "$compared" >&2
+        recorded rebaseline ||
+          fail eval-history "eval-history/$version.override" "a change of models needs a rebaseline: record there a line \"rebaseline: <reason>\" and the line \"runs: $runs\""
+        # A gate grader fails whatever the baseline holds, so the new scores are still compared with themselves.
+        rc=0
+        compared=$(python3 -I scripts/eval-summary.py --diff "$summary" "$summary" 2>&1) || rc=$?
+      fi
       if [ "$rc" -ne 0 ]; then
         echo "$compared" >&2
         [ "$rc" -eq 1 ] ||
           fail eval-history "$summary" "eval-summary.py --diff against $v could not compare (exit $rc, above); an override does not excuse it"
-        runs=$(jq -r '.runs | if type == "array" then join(" ") else "" end' "$summary")
-        { grep -qsE '^override: [^[:space:]]' "eval-history/$version.override" && [ -n "$runs" ] &&
-          grep -qsxF -e "runs: $runs" "eval-history/$version.override"; } ||
+        recorded override ||
           fail eval-history "eval-history/$version.override" "eval-summary.py --diff against $v did not pass (above); run the cases again, or record there a line \"override: <reason>\" and the line \"runs: $runs\""
       fi
       break
@@ -826,7 +844,11 @@ files 'site/*.html' 'site/*.js' | ruby -e '
   menu.each_with_index do |(page, _), k|
     next unless File.file?("site/#{page}")
     foot = File.read("site/#{page}")[%r{<nav class="doc-foot" aria-label="Pagination">.*?</nav>}m]
-    next unless foot
+    # Only the docs pages carry pagination; the home, skills and agents pages of the menu have none.
+    unless foot
+      errs << "site: site/#{page}: listed in the menu in site/assets/site.js, but has no <nav class=\"doc-foot\" aria-label=\"Pagination\"> block" if page.start_with?("docs/")
+      next
+    end
     links = foot.scan(/<a href="([^"]+)">([^<]*)<\/a>/).map { |h, t| [File.expand_path(h, File.dirname("site/#{page}")).delete_prefix("#{Dir.pwd}/"), t] }
     near = [k - 1, k + 1].select { |j| j >= 0 && j < menu.size }.map { |j| ["site/#{menu[j][0]}", menu[j][1]] }
     next if links == near

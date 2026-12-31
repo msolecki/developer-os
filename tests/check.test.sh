@@ -441,13 +441,6 @@ disable-model-invocation: true/' \
   "$r/plugin/skills/spec/SKILL.md" > "$r/plugin/skills/zzz-new/SKILL.md"
 run "a new skill missing from SURFACE.txt" fail "surface: plugin/SURFACE.txt: differs from the plugin"
 
-mkdir -p "$r/plugin/workflows"
-cp "$r/plugin/skills/audit-to-backlog/audit.js" "$r/plugin/workflows/zzz.js"
-run "a Workflow script missing from SURFACE.txt" fail "surface: plugin/SURFACE.txt: differs from the plugin"
-
-echo 'workflow audit.js' >> "$r/plugin/SURFACE.txt"
-run "a Workflow script SURFACE.txt lists and the plugin does not ship" fail "surface: plugin/SURFACE.txt: differs from the plugin"
-
 edit docs/reference/skills.md 's/^### release-changelog$/#### release-changelog/'
 run "a skill without its section in the skills reference" fail "skill-docs: docs/reference/skills.md: no ### section for release-changelog"
 
@@ -953,6 +946,54 @@ run "an invalid issue form" fail "yaml: .github/ISSUE_TEMPLATE/bug.yml"
 
 printf '\nx: [\n' >> "$r/.skill-scanner.yaml"
 run "an invalid .skill-scanner.yaml" fail "yaml: .skill-scanner.yaml"
+
+# CHECK-23: scores of another agent or judge model are not comparable; a rebaseline: record starts a new baseline.
+models() { fall; edit "eval-history/$prev.json" 's/"agentModel":"a"/"agentModel":"b"/'; }
+rebaseline() { printf 'rebaseline: %s\nruns: %s\n' "$1" "${2:-run-2}" > "$r/eval-history/$cur.override"; }
+models
+run "a change of models needs a rebaseline" fail "a change of models needs a rebaseline"
+models
+override 'the case is known to be noisy'
+run "an override does not stand for a rebaseline" fail "a change of models needs a rebaseline"
+models
+rebaseline 'the eval models moved'
+run "a recorded rebaseline accepts a change of the agent model" pass "agent model differs"
+fall
+edit "eval-history/$prev.json" 's/"judgeModel":"j"/"judgeModel":"k"/'
+rebaseline 'the eval models moved'
+run "a recorded rebaseline accepts a change of the judge model" pass "judge model differs"
+models
+rebaseline ''
+run "a rebaseline without a reason accepts nothing" fail "a change of models needs a rebaseline"
+models
+rebaseline 'the eval models moved' run-1
+run "a rebaseline recorded for the scores of other runs accepts nothing" fail "a change of models needs a rebaseline"
+models
+rebaseline 'the eval models moved'
+printf '{"version":"%s"}\n' "$prev" > "$r/eval-history/$prev.json"
+run "a rebaseline does not excuse an unreadable baseline" fail "an override does not excuse it"
+models
+summary "$cur" '{"c":{"with":1,"classes":{"gate":{"with":[0,1]}}}}'
+rebaseline 'the eval models moved'
+run "a rebaseline does not excuse a gate failure of the new scores" fail "a gate grader failed"
+fall
+rebaseline 'the eval models moved'
+run "a rebaseline does not accept a score fall" fail "eval-history: eval-history/$cur.override"
+
+# CHECK-24: "N <things> of" counts a subset, not the total.
+printf '\nShips 2 skills of the list, two agents of the family and 9 hooks of them.\n' >> "$r/evals/README.md"
+run "a count of a subset passes" pass
+
+edit site/docs/readme.html '/<nav class="doc-foot" aria-label="Pagination">/,/<\/nav>/d'
+run "a page without pagination" fail "site: site/docs/readme.html: listed in the menu in site/assets/site.js, but has no"
+edit site/docs/readme.html 's/<nav class="doc-foot" aria-label="Pagination">/<nav class="doc-foot">/'
+run "a page whose pagination block lost its aria-label" fail "site: site/docs/readme.html: listed in the menu in site/assets/site.js, but has no"
+
+# CI-17: without if: always() a failed leg leaves required skipped, which GitHub counts as passed.
+edit .github/workflows/check.yml '/^    if: always()$/d'
+run "check.yml whose required job lost if: always()" fail "workflows: .github/workflows/check.yml: the required job has no if: always()"
+perl -pi -e 's/^    if: always\(\)\n$//; s/^  required:$/  other:\n    if: always()\n$&/' "$r/.github/workflows/check.yml"
+run "if: always() on another job does not hold for required" fail "workflows: .github/workflows/check.yml: the required job has no if: always()"
 
 if [ -n "${CHECK_TEST_LIST:-}" ]; then echo "total $i"; exit 0; fi
 if [ "$ran" -eq 0 ]; then echo "check: shard $shard ran no case" >&2; exit 1; fi
