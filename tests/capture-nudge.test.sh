@@ -211,6 +211,53 @@ touch "$tmp/tasks/a1.output"
 run "$(input s21 "$tmp/bg-agent.jsonl" ',"background_tasks":[],"session_crons":[]')"
 check "empty background_tasks overrides the transcript's launch lines" "$code" fire
 
+# HOOKS-33: a server or watcher never leaves background_tasks, so a shell task defers for its first 30 minutes only. The
+# list gives no start time: it comes from the task's launch line in the transcript.
+# shell_launch ID TIMESTAMP: a launch line as Claude Code writes it; an empty TIMESTAMP leaves the field out.
+shell_launch() {
+  printf '{"type":"user","message":{"content":[{"tool_use_id":"toolu_%s","type":"tool_result","content":"Command running in background with ID: %s. Output is being written to: %s/tasks/%s.output. You will be notified when it completes."}]}%s}\n' \
+    "$1" "$1" "$tmp" "$1" "${2:+,\"timestamp\":\"$2\"}"
+}
+# bg TASK...: the background_tasks member for tasks written as TYPE:ID.
+bg() {
+  list=
+  for t in "$@"; do list="$list${list:+,}{\"id\":\"${t#*:}\",\"type\":\"${t%%:*}\",\"status\":\"running\",\"description\":\"d\"}"; done
+  printf ',"background_tasks":[%s],"session_crons":[]' "$list"
+}
+now=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
+{ shell_launch dev1 2020-01-01T00:00:00.000Z; cat "$tmp/long.jsonl"; } > "$tmp/dev-old.jsonl"
+run "$(input d1 "$tmp/dev-old.jsonl" "$(bg shell:dev1)")"
+check "a long-running shell task does not defer" "$code" fire
+{ shell_launch dev1 "$now"; cat "$tmp/long.jsonl"; } > "$tmp/dev-new.jsonl"
+run "$(input d2 "$tmp/dev-new.jsonl" "$(bg shell:dev1)")"
+check "a shell task started in the last 30 minutes defers" "$code" silent
+[ -e "$tmp/data/capture-nudge/d2" ] && r=yes || r=no
+check "and keeps the marker unspent" "$r" no
+{ shell_launch dev1 2020-01-01T00:00:00.000Z; shell_launch build2 "$now"; cat "$tmp/long.jsonl"; } > "$tmp/dev-both.jsonl"
+run "$(input d3 "$tmp/dev-both.jsonl" "$(bg shell:dev1 shell:build2)")"
+check "an old and a new shell task: the new one defers" "$code" silent
+run "$(input d3 "$tmp/dev-both.jsonl" "$(bg shell:dev1)")"
+check "once the new one has ended, the old one does not defer" "$code" fire
+for kind in subagent monitor workflow other; do
+  run "$(input "d4$kind" "$tmp/dev-old.jsonl" "$(bg shell:dev1 "$kind:x1")")"
+  check "a $kind task next to an old shell task defers" "$code" silent
+done
+run "$(input d5 "$tmp/long.jsonl" "$(bg shell:gone)")"
+check "a shell task without a launch line defers (age unknown)" "$code" silent
+{ shell_launch dev1 ''; cat "$tmp/long.jsonl"; } > "$tmp/dev-undated.jsonl"
+run "$(input d6 "$tmp/dev-undated.jsonl" "$(bg shell:dev1)")"
+check "a launch line without a timestamp defers (age unknown)" "$code" silent
+run "$(input d7 "$tmp/dev-old.jsonl" ',"background_tasks":[{"type":"shell"}]')"
+check "a shell task without an id defers" "$code" silent
+# After a nudge the hook reads only past its offset; the launch line before it still dates the task.
+{ calls "$tmp/dev-old.jsonl" 30; done_msg "$tmp/dev-old.jsonl"; }
+run "$(input d1 "$tmp/dev-old.jsonl" "$(bg shell:dev1)")"
+check "a task launched before the last nudge does not defer the next one" "$code" fire
+# Text that quotes a launch line of the task, in a later tool result, does not make it young again.
+{ shell_launch dev1 2020-01-01T00:00:00.000Z; cat "$tmp/long.jsonl"; shell_launch dev1 "$now"; done_msg /dev/stdout; } > "$tmp/dev-quoted.jsonl"
+run "$(input d8 "$tmp/dev-quoted.jsonl" "$(bg shell:dev1)")"
+check "the first launch line of a task counts" "$code" fire
+
 # session_crons lists /loop and other scheduled wakeups: the turn ends between iterations, not at the end.
 run "$(input c1 "$tmp/long.jsonl" ',"background_tasks":[],"session_crons":[{"id":"cron-001","schedule":"*/5 * * * *"}]')"
 check "non-empty session_crons defers" "$code" silent
