@@ -263,6 +263,30 @@ expect "a model that reads as a flag is refused" 1 $?
 has "the refusal names the model" "a: model" "$err"
 [ ! -e "$R/pids.txt" ] && ok "nothing starts with a flag as the model" || bad "pids.txt written with a flag as the model"
 
+# LANES-29: integrate refuses a lane that changed what its check names, so launch refuses the pair before any spend.
+# ownedlaunch NAME OWNS CHECK: launches a run whose lane b owns OWNS and has CHECK; its output is in $err.
+ownedlaunch() {
+  mkrepo "$1"
+  sed "s#\"budget_usd\": 1.5,#& \"owns\": [\"$2\"], \"check\": \"$3\",#" "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+  err=$(l launch "$R" 2>&1)
+}
+n=0
+for pair in 'src/r.test.ts|npx eslint src/r.test.ts' 'tests/a.py|pytest tests' 'src/api/|sh src/api/verify.sh' 'src/**|npx eslint src/api'; do
+  n=$((n + 1))
+  ownedlaunch "owned$n" "${pair%|*}" "${pair#*|}"
+  expect "launch refuses the check '${pair#*|}' of a lane that owns ${pair%|*} (LANES-29)" 1 $?
+  has "the refusal names the lane and its path ${pair%|*} (LANES-29)" "b: check names ${pair%|*}, which the lane owns" "$err"
+  [ ! -e "$R/pids.txt" ] && ok "nothing starts with a check on ${pair%|*} (LANES-29)" || bad "pids.txt written with a check on ${pair%|*}"
+done
+ownedlaunch ownedout '../x' 'sh check.sh'
+has "an owned path outside the worktree is refused (LANES-29)" "b: owns is not a list of paths" "$err"
+ownedlaunch ownedglob 'src/*.ts' 'sh check.sh'
+has "an owned path with a wildcard is refused (LANES-29)" "b: owns is not a list of paths" "$err"
+ownedlaunch ownedok 'src/**' 'sh check.sh'
+expect "a check the lane does not own launches (LANES-29)" "" "$(printf '%s\n' "$err" | grep -v '^[ab] [0-9]')"
+settle
+rm -f "$STUB/runs-a" "$STUB/runs-b"  # the cost cases below count from the first run
+
 # git must not run in a worktree whose .git a lane rewrote: launch checks the file first.
 mkrepo rewritten
 printf 'gitdir: fk\n' > "$repo/.worktrees/run/a/.git"

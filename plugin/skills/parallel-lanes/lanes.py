@@ -655,6 +655,8 @@ def launch(run, flag=""):
         name = lane["name"]
         if not os.path.isfile(os.path.join(run, "prompt-%s.md" % name)):
             problems.append("%s: no prompt-%s.md in the run directory" % (name, name))
+        problems += ["%s: check names %s, which the lane owns: integrate would refuse its work there; name a script or "
+                     "test of the base that the lane does not own" % (name, one_line(p, 200)) for p in owned_by_lane(lane)]
         tree = tree_of(root, run, name)
         # A plain directory answers rev-parse with the checkout's HEAD, so the lane would commit on the user's branch.
         if not own_tree(tree, root):
@@ -1475,18 +1477,10 @@ def glob_reaches(pattern, path):
     return len(parts) >= len(words) and all(re.fullmatch(glob_part(w), p) for w, p in zip(words, parts))
 
 
-def touched_by_check(root, rel, cfg, lane, tip):
-    """Why the lane may not merge because its diff changes a file its check runs (or lanes.json), or None. A glob guards
-    the directory before its first wildcard, or without one the paths it can match.
-    --no-renames: a rename lists both names, so moving a file away cannot hide it."""
-    code, out = git(root, "diff", "--no-renames", "--name-only", "-z", cfg["base"], tip)
-    if code != 0:
-        return "cannot read the lane's diff against the base"
-    changed = [p for p in out.split("\0") if p]
-    try:
-        tokens = shlex.split(lane["check"])
-    except ValueError as e:
-        return "check is not a valid command line: %s" % e
+def check_paths(check):
+    """(paths, globs) a check's words name. A glob names the directory before its first wildcard, or without one it is
+    returned as a glob. Raises ValueError on an unbalanced quote."""
+    tokens = shlex.split(check)
     named, globs = set(), set()
     skip = 0  # words of a runner's subcommand still to skip (`pnpm test` names a package script, not test/)
     after_runner = False
@@ -1518,6 +1512,35 @@ def touched_by_check(root, rel, cfg, lane, tip):
                     named.add(before.rpartition("/")[0])
                 else:
                     globs.add(norm)
+    return named, globs
+
+
+def owned_by_lane(lane):
+    """The owned paths of lanes.json that hold, or lie under, a path the lane's check names: integrate would refuse the
+    lane's work there after its budget is spent."""
+    if "check" not in lane:
+        return []
+    named, globs = check_paths(lane["check"])
+    hits = []
+    for owned in lane.get("owns", []):
+        path = os.path.normpath(owned[:-3] if owned.endswith("/**") else owned)
+        if (path == "." and named | globs or any(path == n or path.startswith(n + "/") or n.startswith(path + "/") for n in named)
+                or any(glob_reaches(g, path) for g in globs)):
+            hits.append(owned)
+    return hits
+
+
+def touched_by_check(root, rel, cfg, lane, tip):
+    """Why the lane may not merge because its diff changes a file its check runs (or lanes.json), or None.
+    --no-renames: a rename lists both names, so moving a file away cannot hide it."""
+    code, out = git(root, "diff", "--no-renames", "--name-only", "-z", cfg["base"], tip)
+    if code != 0:
+        return "cannot read the lane's diff against the base"
+    changed = [p for p in out.split("\0") if p]
+    try:
+        named, globs = check_paths(lane["check"])
+    except ValueError as e:
+        return "check is not a valid command line: %s" % e
     named.add(os.path.normpath(os.path.join(rel, "lanes.json")))
     hits = [p for p in changed if any(p == n or p.startswith(n + "/") for n in named)
             or any(glob_reaches(g, p) for g in globs)]

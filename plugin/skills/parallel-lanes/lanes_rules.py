@@ -306,7 +306,7 @@ def validate(cfg, screen=True):
         seen.add(name)
         errors += ["%s: unknown key %s" % (name, k)
                    for k in sorted(set(lane) - {"name", "budget_usd", "model", "fast_check", "check", "allow",
-                                                "drop_deny"})]
+                                                "drop_deny", "owns"})]
         if not (number(lane.get("budget_usd")) and lane["budget_usd"] > 0):
             errors.append("%s: budget_usd is required: a positive number of US dollars, there is no default" % name)
         if "model" in lane and not (isinstance(lane["model"], str) and re.fullmatch(MODEL, lane["model"])):
@@ -321,6 +321,10 @@ def validate(cfg, screen=True):
             errors.append("%s: allow names a git command; a lane gets only git status, add and commit" % name)
         else:
             errors += ["%s: allow entry %s %s" % (name, x, rule_problem(x, screen)) for x in allow if rule_problem(x, screen)]
+        owns = lane.get("owns", [])
+        if not strings(owns) or any(p.startswith(("/", "~")) or ".." in p.split("/")
+                                    or re.search(r"[*?\[]", p[:-3] if p.endswith("/**") else p) for p in owns):
+            errors.append("%s: owns is not a list of paths inside the worktree (a file, or a directory as src or src/**)" % name)
         drop = lane.get("drop_deny", [])
         known = DENY + (cfg["manifests"] if strings(cfg.get("manifests")) else [])
         if not (strings(drop) and all(p in known for p in drop)):
