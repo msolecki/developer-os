@@ -15,8 +15,9 @@ class GitError(Exception):
 
 
 def git(root, *args, ok=(0,)):
-    # The repository's config must not start a signature program.
-    p = subprocess.run(["git", "-C", root, "-c", "core.quotepath=off", "-c", "log.showSignature=false", *args],
+    # The repository's config must not start a signature program or a file-system monitor.
+    p = subprocess.run(["git", "-C", root, "-c", "core.quotepath=off", "-c", "log.showSignature=false",
+                        "-c", "core.fsmonitor=false", *args],
                        capture_output=True, encoding="utf-8", errors="replace")
     if p.returncode not in ok:
         raise GitError("git %s: %s" % (args[0], p.stderr.strip() or "exit %d" % p.returncode))

@@ -516,6 +516,15 @@ mv "$R" "$repo/docs/plans/moved-run"
 ln -s ../moved-run "$R"
 has "a run directory reached through a link is refused" \
   "docs/plans/lanes/run is refused: it is reached through a symlink" "$(l status "$R" 2>&1)"
+# A tracked link can point at the user's own run in another checkout.
+mkrepo otherrun
+other=$repo
+mkrepo linkrun
+rm -rf "$R"
+ln -s "$other/docs/plans/lanes/run" "$R"
+for sub in status clean; do
+  has "$sub refuses a link to a run of another checkout" "is refused: it is reached through a symlink" "$(l "$sub" "$R" 2>&1)"
+done
 # The hashes of the launch files are of their bytes: no filter of the repository runs on them.
 mkrepo hashfilter
 git -C "$repo" config filter.y.clean "touch '$T/filter-marker'; cat"

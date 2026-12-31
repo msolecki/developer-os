@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="SECURITY.md@1dbfbc31587a">
+<meta name="dos-source" content="SECURITY.md@6ae4e6dae991">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -89,8 +89,10 @@ procedure at the end of its report.</li>
 <li>Known limit: three skill scripts let git run a clean filter that the repository's own git config names, as a plain
 <code>git status</code> there does: session-retro's <code>state.py</code> (<code>git status</code>), docs-sync's <code>moved_refs.py</code> (<code>git diff</code> against
 the working tree) and parallel-lanes' <code>lanes.py</code> (<code>git status</code> in lane worktrees). Only a repository that came with
-its <code>.git</code> directory can carry one (a clone does not), and these scripts run only when you use the skill. All three
-turn <code>log.showSignature</code> off, so none starts the signature program such a config names through it.</li>
+its <code>.git</code> directory can carry one (a clone does not), and these scripts run only when you use the skill. Such a
+config can also name a smudge filter and, from git 2.54 on, a hook, which run when parallel-lanes adds a worktree,
+also in a repository you called not trusted, and a merge driver, which runs when it integrates. All three scripts
+turn <code>log.showSignature</code> and <code>core.fsmonitor</code> off, so none starts a signature program or a file-system monitor.</li>
 <li>Updates come from this Git repository through the Claude Code plugin marketplace: each update
 installs the latest release tag. An update can change <code>plugin/hooks/hooks.json</code> and the
 hook scripts, which run in every session. Review the diff between the two release tags before you

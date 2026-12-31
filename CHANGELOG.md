@@ -88,8 +88,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   says it `may cover` the file (HOOKS-25).
 - A project slug with no vault note of its own is shown no other project's note (D30 amended) (HOOKS-28).
 - The hooks reference and setup-check name the limit of a pyenv or asdf version file in a repository (SEC-32).
-- session-retro's `state.py`, docs-sync's `moved_refs.py` and parallel-lanes' `lanes.py` turn `log.showSignature` off,
-  and SECURITY.md names the clean filter limit that remains (SEC-36).
+- session-retro's `state.py`, docs-sync's `moved_refs.py` and parallel-lanes' `lanes.py` turn `log.showSignature` and
+  `core.fsmonitor` off, and SECURITY.md names the programs a repository's own git config can still start: filters, a
+  merge driver and a hook defined in the config (SEC-36).
 - The check reads counts in digits and in words alike ("small hooks" are the hook scripts) and refuses an empty JSON
   file and any file under `plugin/workflows/` (CHECK-20).
 - implement-backlog takes a ready P0 or P1 item that no session line names before the next implementation session

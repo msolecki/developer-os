@@ -51,8 +51,10 @@ Never include the content of a vault or a secret. Describe it instead.
 - Known limit: three skill scripts let git run a clean filter that the repository's own git config names, as a plain
   `git status` there does: session-retro's `state.py` (`git status`), docs-sync's `moved_refs.py` (`git diff` against
   the working tree) and parallel-lanes' `lanes.py` (`git status` in lane worktrees). Only a repository that came with
-  its `.git` directory can carry one (a clone does not), and these scripts run only when you use the skill. All three
-  turn `log.showSignature` off, so none starts the signature program such a config names through it.
+  its `.git` directory can carry one (a clone does not), and these scripts run only when you use the skill. Such a
+  config can also name a smudge filter and, from git 2.54 on, a hook, which run when parallel-lanes adds a worktree,
+  also in a repository you called not trusted, and a merge driver, which runs when it integrates. All three scripts
+  turn `log.showSignature` and `core.fsmonitor` off, so none starts a signature program or a file-system monitor.
 - Updates come from this Git repository through the Claude Code plugin marketplace: each update
   installs the latest release tag. An update can change `plugin/hooks/hooks.json` and the
   hook scripts, which run in every session. Review the diff between the two release tags before you

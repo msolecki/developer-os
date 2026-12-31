@@ -344,6 +344,19 @@ expect "the fixture's signed commit starts the planted program in a plain git lo
 rm -f "$T/gpg-ran"
 expect "the unpushed section lists the signed commit" "1" "$(python3 -I "$S" "$G" | grep -c ' signed$')"
 expect "state.py starts no signature program" "" "$([ -e "$T/gpg-ran" ] && echo started)"
+# Nor may it start the file-system monitor the config names.
+printf '#!/bin/sh\ntouch "%s"\n' "$T/monitor-ran" > "$T/fake-monitor"
+chmod +x "$T/fake-monitor"
+gg "$G" config core.fsmonitor "$T/fake-monitor"
+git -C "$G" status >/dev/null 2>&1
+expect "the fixture's monitor starts in a plain git status" "yes" "$([ -e "$T/monitor-ran" ] && echo yes)"
+rm -f "$T/monitor-ran"
+python3 -I "$S" "$G" >/dev/null
+expect "state.py starts no monitor" "" "$([ -e "$T/monitor-ran" ] && echo started)"
+rm -f "$T/monitor-ran"
+(cd "$G" && python3 -I "$R/plugin/skills/docs-sync/moved_refs.py" --base HEAD >/dev/null 2>&1)
+expect "moved_refs.py starts no monitor" "" "$([ -e "$T/monitor-ran" ] && echo started)"
+gg "$G" config --unset core.fsmonitor
 # moved_refs.py and lanes.py run no log that reads signatures today; their git wrappers turn the option off all the same.
 for script in docs-sync/moved_refs parallel-lanes/lanes; do
   python3 -I -c 'import importlib.util, sys
