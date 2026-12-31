@@ -311,6 +311,23 @@ mkdir -p "$tmp/data/capture-nudge" && : > "$tmp/data/capture-nudge/r5"
 run "$(input r5 "$tmp/rearm.jsonl")"
 check "an empty marker from an older release stays spent" "$code" silent
 
+# TEST-23: a truncated transcript (shorter than the stored offset) is counted from its start again.
+transcript "$tmp/cut.jsonl" 45
+run "$(input t1 "$tmp/cut.jsonl")"; check "45 calls: first nudge" "$code" fire
+transcript "$tmp/cut.jsonl" 31
+run "$(input t1 "$tmp/cut.jsonl")"; check "a truncated transcript is counted from its start" "$code" fire
+case $out in *"31 tool calls"*) r=yes ;; *) r=no ;; esac
+check "a truncated transcript: the count is the new file's" "$r" yes
+# TEST-23: a half-written last line is counted by the run that finds it complete.
+transcript "$tmp/half.jsonl" 31
+printf '{"type":"assistant","message":{"content":[{"type":"tool_use",' >> "$tmp/half.jsonl"
+run "$(input t2 "$tmp/half.jsonl")"; check "a half-written last line: nudge on the complete ones" "$code" fire
+printf '"id":"h","name":"Read"}]}}\n' >> "$tmp/half.jsonl"
+{ calls "$tmp/half.jsonl" 29; done_msg "$tmp/half.jsonl"; }
+run "$(input t2 "$tmp/half.jsonl")"; check "the half-written line, once complete, is the 30th call" "$code" fire
+case $out in *"61 tool calls"*) r=yes ;; *) r=no ;; esac
+check "the half-written line is counted once" "$r" yes
+
 touch -t 202001010000 "$tmp/data/capture-nudge/old"
 run "$(input s9 "$tmp/long.jsonl")"
 [ -e "$tmp/data/capture-nudge/old" ] && r=yes || r=no
