@@ -190,6 +190,24 @@ run
 check "a staged change on the base branch ranks its note" "$(printf '%s\n' "$out" | sed -n 4p | cut -c1-23)" "DEV/payout-rounding.md "
 printf 'y\n' > "$tmp/repo/payout.ts"
 gitc add payout.ts
+# FLOW-82: `develop` is a shared branch: its history ranks nothing, and a branch cut from it is compared with it.
+gitc checkout -b develop
+mkdir -p "$tmp/repo/src/webhook"
+printf 'x\n' > "$tmp/repo/src/webhook/retry.ts"
+gitc add src/webhook/retry.ts
+gitc commit -m retry
+run
+check "on develop: its history ranks nothing" "$(printf '%s\n' "$out" | sed -n 1p) $(printf '%s\n' "$out" | sed -n 4p | cut -c1-13)" "## Project knowledge in the vault (demo-app) DEV/newest.md"
+gitc checkout -b feat/totals
+run
+check "a branch from develop: develop's commits rank nothing" "$(printf '%s\n' "$out" | sed -n 1p)" "## Project knowledge in the vault (demo-app)"
+gitc update-ref refs/remotes/origin/develop develop
+gitc branch -D develop
+run
+check "a branch from develop, only origin/develop here: the same" "$(printf '%s\n' "$out" | sed -n 1p)" "## Project knowledge in the vault (demo-app)"
+gitc update-ref -d refs/remotes/origin/develop
+gitc checkout "$base"
+gitc branch -D feat/totals
 gitc branch -D feat/webhook-retry
 rm -f "$tmp/vault/DEV/webhook-retry-limits.md" "$tmp/vault/DEV/payout-rounding.md" "$tmp/vault/_inbox/webhook-draft.md"
 run startup "$tmp/repo" DEVELOPER_OS_BRAIN_INDEX=off
@@ -440,6 +458,17 @@ cfg3 startup "$tmp/repo2"
 check "cross-project: an active _inbox/ note with empty project is listed with its summary" "$(has 'Same stack, other projects')$(printf '%s\n' "$out" | grep -c '^_inbox/node-approved.md — Approved lesson, still in the inbox folder.$')" "yes1"
 check "cross-project: an unreviewed _inbox/ note stays out" "$(has 'node-pending')$(has 'node-imported')" nono
 rm -f "$vault"/_inbox/*.md "$vault"/DEV/own-again.md
+# TEST-22: 14 own notes of about 165 bytes leave room for one of three 300-byte notes of other projects, on a short and on
+# a long temp path; the lines stay below the 25-note cap, so only the byte cap can cut the section.
+i=10
+while [ $i -lt 24 ]; do note "DEV/cap-own-$i.md" demo-app active "$(ago 1)" "$(printf '%0200d' 0)"; i=$((i + 1)); done
+wide=$(python3 -c 'print("ż" * 200)')
+for i in 1 2 3; do note "DEV/cap-cross-$i.md" other-app active "$(ago 1)" "$wide" "tags: [node]\n"; done
+cfg3 startup "$tmp/repo2"
+bytes=$(printf '%s\n' "$out" | wc -c | tr -d ' ')
+check "cross-project: the byte cap cuts the list" "$(lines '^DEV/cap-own-') $(lines '^DEV/cap-cross-') $([ "$bytes" -le 3000 ] && echo within || echo "$bytes bytes")" "14 1 within"
+check "cross-project: the byte cap applies below the note cap" "$([ "$(lines ' — ')" -lt 25 ] && echo yes || echo no)" yes
+rm -f "$vault"/DEV/cap-*.md
 unset vault
 
 # A CRLF user-level CLAUDE.md still names the vault (T14).

@@ -13,9 +13,12 @@ except ImportError:
     sys.exit(0)
 
 TOOLS = {"Agent": "an Agent dispatch", "Workflow": "a Workflow run"}
-# Look-ups that start no large task: they neither get the reminder nor spend the session's one marker.
+# Look-ups and reviews of finished work start no large task: they neither get the reminder nor spend the session's one marker.
 LOOKUPS = {"Explore", "claude-code-guide", "statusline-setup", "web-fetch",
-             "developer-os:scout", "developer-os:research-analyst"}
+           "developer-os:scout", "developer-os:research-analyst",
+           "developer-os:architecture-reviewer", "developer-os:code-reviewer", "developer-os:database-reviewer",
+           "developer-os:frontend-reviewer", "developer-os:infra-reviewer", "developer-os:performance-engineer",
+           "developer-os:security-auditor", "developer-os:verifier"}
 
 
 def main():

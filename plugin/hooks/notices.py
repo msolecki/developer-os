@@ -7,6 +7,7 @@ import os
 import re
 import stat
 import sys
+import time
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -20,6 +21,7 @@ CHANGELOG = "https://msolecki.github.io/developer-os/docs/changelog.html"
 INBOX_DAYS, INBOX_EVERY, GARDEN_DAYS = 7, 7, 30
 EXPIRE_SOON = 7
 MAX_NOTES = 1000
+SCAN_SECONDS = 2.0  # a vault on a slow mount stops the inbox scan here, inside the hook's 10 s timeout
 CAP = 1000  # characters of the notices; scripts/check-budget.py counts it in the session budget (D10)
 DATE = r"([0-9]{4}-[0-9]{2}-[0-9]{2})"
 
@@ -49,9 +51,12 @@ def stale_inbox(vault, today):
             entries = list(itertools.islice(it, MAX_NOTES))
     except OSError:
         return 0, 0
+    end = time.monotonic() + SCAN_SECONDS
     for e in entries:
+        if time.monotonic() > end:
+            break  # the notes read so far are counted, and the caller's marker keeps the next start from scanning again
         try:
-            if not (e.name.lower().endswith(".md") and e.is_file(follow_symlinks=False)):
+            if not (e.name.lower().endswith(".md") and e.is_file(follow_symlinks=False)) or _devos.dataless(e.path):
                 continue
             meta = _notes.frontmatter(_devos.read_regular(e.path, _notes.HEAD, links=False))
         except OSError:

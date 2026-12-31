@@ -75,7 +75,8 @@ def main():
     else:
         msg = ("developer-os: this exact %s call has now failed %d times, each within 10 minutes of the last. "
                "Retrying has not worked: stop and ask the user, with the error and what you tried." % (tool, n))
-    if data.get("agent_id"):  # a subagent has no user to ask: it reports back to its caller
+    # A subagent or a headless run (claude -p, a lane) has no user to ask: it reports back to its caller.
+    if data.get("agent_id") or os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk-"):
         report = "stop, and report the error and what you tried in your final answer."
         msg = (msg.replace("stop and ask the user, with the error and what you tried.", report)
                .replace("ask the user.", report))

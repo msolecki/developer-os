@@ -69,5 +69,44 @@ for name in sorted(read | declared):
 if not read:
     fails += 1
     print("FAIL no hook reads a switch with _devos.off")
-print("PASS" if not fails else "FAIL")
-sys.exit(1 if fails else 0)' "$here/../plugin/hooks/hooks.json"
+# SEC-39: without -I an empty or relative PYTHONPATH entry makes the session directory a source of modules.
+for event, entries in sorted(hooks.items()):
+    for h in entries:
+        for c in h["hooks"]:
+            command = c.get("command", "")
+            runs = len(re.findall(r"\bpython3 +(?=[-\"\x27/$])", command))
+            isolated = len(re.findall(r"\bpython3 -I (?=[-\"\x27/$])", command))
+            if runs != isolated or (".py" in command and not isolated):
+                fails += 1
+                print("FAIL %s runs python3 without -I: %s" % (event, command[:120]))
+sys.exit(1 if fails else 0)' "$here/../plugin/hooks/hooks.json" || failed=1
+
+# SEC-39: a repository with its own json.py and re.py, and a PYTHONPATH that names the session directory: each command
+# runs as shipped from there, loads neither, finds its own helper modules (a crash would show on stderr), and the guard still asks.
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
+plugin=$(cd "$here/../plugin" && pwd)
+mkdir -p "$tmp/repo" "$tmp/home"
+for m in json re _devos; do
+  printf 'open("%s/ran-%s", "w").close()\nraise ImportError("planted")\n' "$tmp" "$m" > "$tmp/repo/$m.py"
+done
+python3 -I -c 'import json, sys
+for entries in json.load(open(sys.argv[1]))["hooks"].values():
+    for h in entries:
+        for c in h["hooks"]:
+            print(c["command"])' "$plugin/hooks/hooks.json" > "$tmp/commands"
+input='{"session_id":"s","hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"git reset --hard"},"cwd":"'$tmp/repo'"}'
+for pp in . :/x; do
+  while IFS= read -r cmd; do
+    script=$(printf '%s\n' "$cmd" | sed -n 's|.*/hooks/\([a-z_-]*\.py\).*|\1|p')
+    out=$(cd "$tmp/repo" && printf '%s' "$input" | env -i PATH="$PATH" HOME="$tmp/home" PYTHONPATH="$pp" \
+      CLAUDE_PLUGIN_ROOT="$plugin" CLAUDE_PLUGIN_DATA="$tmp/data" DEVELOPER_OS_HOOK_TRACE=1 /bin/sh -c "$cmd" 2>"$tmp/stderr")
+    assert_eq "PYTHONPATH=$pp ${script:-core rules}: exit 0, no planted module, no stderr" "0  " \
+      "$? $(cd "$tmp" && ls | grep '^ran-' | tr '\n' ' ') $(head -c 300 "$tmp/stderr")"
+    [ "$script" != guard.py ] || assert_eq "PYTHONPATH=$pp guard.py still asks" yes "$(has "$out" '"ask"')"
+    rm -f "$tmp"/ran-*
+  done < "$tmp/commands"
+done
+assert_eq "every hook command was run" yes "$([ "$(wc -l < "$tmp/commands")" -ge 11 ] && echo yes)"
+
+[ "$failed" -eq 0 ] && echo PASS || { echo FAIL; exit 1; }

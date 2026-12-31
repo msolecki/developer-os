@@ -494,5 +494,48 @@ printf 'Purpose: none.\n' > "$repo/_Context.md"
 vrun v8 src/webhook/retry.ts 'retry(3)'
 check "no slug: silent" "$(result 'vault note')" silent
 
+# HOOKS-31: a session that started without a slug or a vault names notes once either is there.
+# slug_file TEXT: writes _Context.md with a new mtime each time, so the test does not depend on the clock's resolution.
+stamp=1
+slug_file() { stamp=$((stamp + 1)); printf '%s\n' "$1" > "$repo/_Context.md"; touch -t "20260101000$stamp" "$repo/_Context.md"; }
+slug_file 'Purpose: none.'
+vrun k1 src/payout.ts 'round(1)'
+check "no slug yet: silent" "$(result 'vault note')" silent
+slug_file 'Vault project slug: demo-app'
+vrun k1 src/payout.ts 'round(2)'
+check "the slug line added in the session: the next edit names the note" "$(has 'payout-rounding.md')" yes
+rm "$repo/_Context.md"
+vrun k2 src/payout.ts 'round(1)'
+check "no _Context.md yet: silent" "$(result 'vault note')" silent
+slug_file 'Vault project slug: demo-app'
+vrun k2 src/payout.ts 'round(2)'
+check "_Context.md created in the session: the next edit names the note" "$(has 'payout-rounding.md')" yes
+mkdir -p "$tmp/cfg-late"
+vrun k3 src/payout.ts 'round(1)' CLAUDE_CONFIG_DIR="$tmp/cfg-late"
+check "no vault yet: silent" "$(result 'vault note')" silent
+cp "$tmp/cfg/CLAUDE.md" "$tmp/cfg-late/CLAUDE.md"
+vrun k3 src/payout.ts 'round(2)' CLAUDE_CONFIG_DIR="$tmp/cfg-late"
+check "a vault set in the session: the next edit names the note" "$(has 'payout-rounding.md')" yes
+# A linked worktree without _Context.md reads the main checkout's, so a line added there counts too.
+slug_file 'Purpose: none.'
+wt_run() {
+  run "$(printf '{"session_id":"%s","cwd":"%s","tool_name":"Edit","tool_input":{"file_path":"%s/src/payout.ts","old_string":"a","new_string":"b"}}' \
+    "$1" "$repo/.worktrees/batch-1/CART-1" "$repo/.worktrees/batch-1/CART-1")" CLAUDE_CONFIG_DIR="$tmp/cfg" HOME="$tmp/home" \
+    GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+}
+wt_run k4
+check "a linked worktree, no slug in the main checkout: silent" "$(result 'vault note')" silent
+slug_file 'Vault project slug: demo-app'
+wt_run k4
+check "a linked worktree: the line added in the main checkout counts" "$(has 'payout-rounding.md')" yes
+# Without a change the empty entry is kept: no git call and no vault scan at every edit.
+slug_file 'Purpose: none.'
+vrun k5 src/a1.ts 'x'
+mkdir -p "$tmp/countbin"
+printf '#!/bin/sh\necho x >> "%s/git-calls"\nexec "%s" "$@"\n' "$tmp" "$(command -v git)" > "$tmp/countbin/git"
+chmod +x "$tmp/countbin/git"
+vrun k5 src/a2.ts 'x' PATH="$tmp/countbin:$PATH"
+check "an unchanged _Context.md without a slug: the cached entry is used, no git call" "$([ -e "$tmp/git-calls" ] && echo called || echo none)" none
+
 [ "$failed" -eq 0 ] && echo "patterns: all passed"
 exit "$failed"
