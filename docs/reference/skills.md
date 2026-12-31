@@ -899,7 +899,7 @@ it is named as a possible duplicate and only B or C is offered for it. A superse
 in its `superseded_by` is offered instead; an archived note offers only B or C. When the vault is a git work tree it commits
 the note alone with `vault_commit.py` (`git commit --only`), so files already staged stay staged and out of the
 commit; brain-review, brain-garden, brain-compile, brain-import-memory and brain-project-refresh commit their changed
-vault paths the same way. Without a vault it writes no note: the request goes to auto memory when that is on, or is
+vault paths the same way. With no path configured it asks once and waits. When you have no vault or give no path (or nobody can answer, in a headless run) it writes no note: the request goes to auto memory when that is on, or is
 offered as a `CLAUDE.md` line written only after a yes, and brain-setup is named.
 
 ### brain-review
