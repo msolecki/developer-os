@@ -221,6 +221,30 @@ rm -rf "$tmp/data"
 run
 check "a note with over 4 KB of frontmatter is counted" "$(has 'Vault: 1 inbox note older than 7 days, 2 expiring within 7 days. Ask')" yes
 rm "$tmp/vault3/_inbox/long.md"
+# HOOKS-35: a note whose content is still in the cloud (SF_DATALESS on macOS) is not opened, which would download it, and
+# the scan has a deadline. scan CODE: runs CODE with notices.py loaded as m and the vault's _inbox/ holding two old notes.
+rm -f "$tmp/vault3/_inbox/"*.md
+for f in local cloud; do printf -- '---\nstatus: inbox\ncreated: %s\n---\n' "$(ago 10)" > "$tmp/vault3/_inbox/$f.md"; done
+scan() {
+  HOOK=$hook VAULT=$tmp/vault3 python3 -I -c 'import datetime, importlib.util, os, sys
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("notices", os.environ["HOOK"])
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+vault, today = os.environ["VAULT"], datetime.date.today()
+'"$1" 2>&1
+}
+check "a dataless cloud placeholder is not opened and not counted" "$(scan 'opened, read, real = [], m._devos.read_regular, os.lstat
+def read_regular(path, *a, **k):
+    opened.append(os.path.basename(path))
+    return read(path, *a, **k)
+class Dataless:
+    st_flags, st_mode = 0x40000000, 0o100644
+m._devos.read_regular = read_regular
+os.lstat = lambda p, *a, **k: Dataless() if str(p).endswith("cloud.md") else real(p, *a, **k)
+print(m.stale_inbox(vault, today), opened)')" "(1, 0) ['local.md']"
+check "the inbox scan stops at its deadline" "$(scan 'print(m.stale_inbox(vault, today)[0])
+m.SCAN_SECONDS = -1
+print(m.stale_inbox(vault, today))' | tr '\n' ' ')" "2 (0, 0) "
 rm -f "$tmp/config/settings.json"
 
 rm -rf "$tmp/data"
