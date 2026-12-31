@@ -4002,6 +4002,22 @@ pnpm exec playwright test --grep "add to cart"
 yarn jest --testNamePattern="remove item"
 pnpm --filter web run test:unit -- -t 'add to cart'
 npm test -- -t "install the package" src/a.test.ts
+CI=1 npm test -- -t "remove item"
+npm test -- -t "remove item" >/dev/null 2>&1
+EOF
+# the name stays in the line where something may read it again as code
+table ask '[guard:' <<'EOF'
+ssh host npm test -- -t "x; git reset --hard origin/main"
+eval npm test -- -t "a; rm -rf ~/x"
+watch -n5 pnpm test -t "x; rm -rf ~/x"
+echo pnpm test -t "x; rm -rf ~/x" | bash
+echo npm test -t "; rm -rf ~/x" > run.sh; sh run.sh
+npm test -t "x; rm -rf ~/x" | xargs -I{} sh -c {}
+eval pnpm exec playwright test --grep "x; git push -f origin main"
+npm test -- -t "x; npm install zod"
+npm test -- -t "remove item" | bash
+npm test -- -t "remove item" | $RUNNER
+npm test -- -t "remove item" > run.sh
 EOF
 table ask 'guard:install' <<'EOF'
 npm test -- -t "remove item" && npm install zod
