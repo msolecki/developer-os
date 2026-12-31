@@ -344,7 +344,9 @@ done
 laneenv=$(tr '\n' ' ' < "$STUB/env-a")
 has "the lane's git runs no hooks: core.hooksPath is /dev/null" "GIT_CONFIG_KEY_0=core.hooksPath" "$laneenv"
 has "the lane's hooksPath value is /dev/null" "GIT_CONFIG_VALUE_0=/dev/null" "$laneenv"
-has "the lane's git config count covers the hooksPath entry" "GIT_CONFIG_COUNT=1" "$laneenv"
+has "the lane's git starts no file-system monitor (SEC-38)" "GIT_CONFIG_KEY_1=core.fsmonitor" "$laneenv"
+has "the lane's fsmonitor value is false (SEC-38)" "GIT_CONFIG_VALUE_1=false" "$laneenv"
+has "the lane's git config count covers both entries" "GIT_CONFIG_COUNT=2" "$laneenv"
 argsb=$(tr '\n' ' ' < "$STUB/args-b")
 has "the other lane has its own budget" "--max-budget-usd 1.5 " "$argsb"
 hasnt "the other lane lacks the extra tool" "checks/a.mjs" "$argsb"
@@ -595,6 +597,64 @@ hasnt "a filter of the user's own global config is not the repository's (SEC-38)
 [ ! -e "$T/program-marker" ] && ok "naming the programs starts none (SEC-38)" || bad "a program of the git config ran while it was named"
 git -C "$repo" config core.fsmonitor true
 hasnt "the built-in fsmonitor is no program (SEC-38)" "core.fsmonitor" "$(l programs "$repo" 2>&1)"
+# An include whose condition holds only in a linked worktree hides its programs from a read in the main checkout.
+mkrepo cfginclude
+printf '[filter "x"]\n\tsmudge = "touch %s; cat"\n' "'$T/include-marker'" > "$repo/.git/extra.cfg"
+git -C "$repo" config 'includeIf.gitdir:**/.git/worktrees/**.path' extra.cfg
+printf '* filter=x\n' > "$repo/.git/info/attributes"
+out=$(l programs "$repo" 2>&1)
+expect "a conditional include stops with exit 1 (SEC-38)" 1 $?
+has "the conditional include is named with its file (SEC-38)" "includeif.gitdir:**/.git/worktrees/**.path = extra.cfg" "$out"
+[ ! -e "$T/include-marker" ] && ok "naming the include starts nothing (SEC-38)" || bad "the included filter ran while the include was named"
+git -C "$repo" worktree add -q "$repo/.worktrees/probe" -b probe > /dev/null 2>&1
+[ -e "$T/include-marker" ] && ok "worktree add does run the hidden filter, so the include must be named (SEC-38)" || bad "the fixture's include hides no filter that worktree add runs"
+mkrepo cfgonbranch
+printf '[filter "x"]\n\tsmudge = "touch %s; cat"\n' "'$T/onbranch-marker'" > "$repo/.git/extra.cfg"
+git -C "$repo" config 'includeIf.onbranch:lanes/.path' extra.cfg
+printf '* filter=x\n' > "$repo/.git/info/attributes"
+expect "an include for the lane branches is named (SEC-38)" "includeif.onbranch:lanes/.path = extra.cfg" "$(l programs "$repo" 2>&1)"
+[ ! -e "$T/onbranch-marker" ] && ok "naming the branch include starts nothing (SEC-38)" || bad "the included filter ran while the branch include was named"
+# A gitlink directory with its own .git has a config of its own, which `git status` in the outer repository obeys.
+mkrepo cfgnested
+mkdir -p "$repo/dep"
+git -C "$repo/dep" init -q
+git -C "$repo/dep" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m dep
+git -C "$repo" add dep 2> /dev/null
+git -C "$repo/dep" config core.fsmonitor "touch '$T/nested-marker'; false"
+out=$(l programs "$repo" 2>&1)
+expect "a nested repository stops with exit 1 (SEC-38)" 1 $?
+expect "a nested repository is named (SEC-38)" "nested repository: dep" "$out"
+[ ! -e "$T/nested-marker" ] && ok "naming a nested repository starts nothing (SEC-38)" || bad "the nested repository's program ran while it was named"
+git -C "$repo" status > /dev/null 2>&1
+[ -e "$T/nested-marker" ] && ok "git status does run the nested program, so the directory must be named (SEC-38)" || bad "the fixture's nested config names no program that git status runs"
+mv "$repo/dep/.git" "$T/dep-git"
+expect "a gitlink directory without a .git is no finding (SEC-38)" "none" "$(l programs "$repo" 2>&1)"
+mkrepo cfgplaininclude
+printf '[user]\n\tname = x\n' > "$repo/.git/extra.cfg"
+git -C "$repo" config include.path extra.cfg
+expect "a plain include is named on its own (SEC-38)" "include.path = extra.cfg" "$(l programs "$repo" 2>&1)"
+# Keys beyond hook, filter and merge that start a program, set one at a time.
+mkrepo cfgkeys
+keyprog() { # keyprog <name of the key as git prints it> <value>
+  git -C "$repo" config "$1" "$2"
+  expect "$1 is named (SEC-38)" "$1 = $2" "$(l programs "$repo" 2>&1)"
+  git -C "$repo" config --unset "$1"
+}
+for k in gpg.ssh.defaultkeycommand core.sshcommand core.gitproxy core.pager core.editor sequence.editor pager.log \
+  credential.helper credential.https://example.com.helper remote.origin.uploadpack remote.origin.receivepack \
+  remote.origin.vcs diff.external diff.d.textconv diff.d.command gpg.program \
+  core.askpass trailer.t.command trailer.t.cmd protocol.allow protocol.ext.allow; do
+  keyprog "$k" planted-tool
+done
+keyprog alias.st '!planted-tool'
+keyprog submodule.s.update '!planted-tool'
+keyprog remote.origin.url 'ext::planted-tool %S'
+keyprog submodule.s.url 'ext::planted-tool %S'
+keyprog 'url.ext::planted-tool .insteadof' 'https://example.com/'
+git -C "$repo" config alias.st status
+git -C "$repo" config pager.log false
+git -C "$repo" config remote.origin.url https://example.com/x.git
+expect "a plain alias, a pager switch and an https url are no program (SEC-38)" "none" "$(l programs "$repo" 2>&1)"
 # A partial clone fetches a missing object through a command its config names: lanes.py's git may not fetch.
 mkdir -p "$T/envgit"
 printf '#!/bin/sh\necho "${GIT_NO_LAZY_FETCH-unset}/${GIT_ALLOW_PROTOCOL-unset}"\n' > "$T/envgit/git"
