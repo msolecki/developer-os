@@ -18,12 +18,14 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The check fails a skill page whose skill's `## Never` or `## Stop point` changed, until the page is checked and
   recorded with `site-hashes.py --rules`, and warns when only the skill's `references/` or scripts changed (D28
   amended).
+- Eval case `brain-capture-no-vault`: without a vault, a request to remember something is not dropped. Added, not yet
+  run (D13) (BRAIN-42).
 
 ### Changed
 
-- Hook changes: `_devos.py`, `_notes.py`, `_vault.py`, `brain-index.py`, `brain-nudge.py`, `guard_core.py`,
-  `hooks.json`, `notices.py`, `patterns.py`, `repeat-failure.py` and `state-card.py` changed since 0.6.0; the Changed,
-  Removed and Fixed entries in this section say how.
+- Hook changes: `_devos.py`, `_notes.py`, `_vault.py`, `brain-index.py`, `brain-nudge.py`, `capture-nudge.py`,
+  `guard_core.py`, `hooks.json`, `notices.py`, `patterns.py`, `repeat-failure.py` and `state-card.py` changed since
+  0.6.0; the Changed, Removed and Fixed entries in this section say how.
 - Guard: the secret pattern also finds Slack app, SendGrid, Hugging Face, PyPI, Google OAuth, DigitalOcean, Shopify
   and age tokens, a `Basic` credential, a `curl -u name:password`, a URL that holds only a password and a `_pass` or
   `_pwd` value.
@@ -95,6 +97,22 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   file and any file under `plugin/workflows/` (CHECK-20).
 - implement-backlog takes a ready P0 or P1 item that no session line names before the next implementation session
   (FLOW-76).
+- audit-to-backlog sends its tests pass to qa-expert, with a brief that forbids writing, instead of code-reviewer. The
+  `reviewer_model` option therefore no longer applies to that pass (AGENT-07).
+- spec asks its independent questions in one numbered A/B/C batch with a recommendation, and holds back only those that
+  depend on an earlier answer (RULES-03).
+- pr-cycle reuses a passing review of the same head and asks nothing when nothing is open, and open-pr offers
+  merge-when-green first after a passing review (FLOW-86).
+- merge-when-green says before the CI wait that the guard asks once more at the merge, and can offer auto-merge
+  (FLOW-92).
+- fix-pr asks once for the edits and their commits (D38 amended) (FLOW-93).
+- bug-triage fixes the bug and adds its regression test when you asked for a fix and the cause is demonstrated
+  (SKILLS-48).
+- A repeated session wrap-up reminder shows only what is new and never offers a declined item again (SKILLS-55).
+- project-init's scaffold copies only `CLAUDE.md` and `.gitignore`; docs-sync creates the other files, filled from the
+  code (SKILLS-57).
+- project-init skips a package-manager probe that needs a yes and says so in its report (SKILLS-62).
+- `glob` is no longer an allowed import under `plugin/` (HYG-03).
 
 ### Removed
 
@@ -337,6 +355,124 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The landing page promises what the README does: less risk of losing work rather than none, no telemetry claimed for
   the plugin only, and the commit and context-cost answers in place; the agents link preview lists the current output
   styles (SITE-11).
+- A repository can no longer run its own code in the hooks, or switch the guard off, through a `json.py` when your
+  `PYTHONPATH` holds an empty or relative entry: every hook runs with `python3 -I` (SEC-39).
+- pr-cycle, fix-pr, code-review and bug-triage decide whether the repository is trusted before they run anything, as
+  open-pr does. In someone else's repository each names the commands it would run and waits for your yes; your own
+  project gets no new question (SEC-42).
+- In a repository that is not trusted, open-pr, pr-cycle, fix-pr, code-review and bug-triage name the hook, filter and
+  merge programs of its git config and wait for your yes before a git command can start one; parallel-lanes does the
+  same, and names the fsmonitor, diff and gpg programs too (`lanes.py programs`). parallel-lanes' script,
+  session-retro's state check and docs-sync's moved-reference probe no longer let git fetch lazily in a partial clone
+  (SEC-38).
+- parallel-lanes: in a repository you do not trust, a lane starts and resumes without the project's settings, hooks and
+  MCP servers. `lanes.json` has a new `trusted` key; a file without it counts as not trusted (SEC-37).
+- parallel-lanes: a lane no longer gets bare `Read`, `Edit` and `Write` rules, which approved paths outside its
+  worktree, its own run directory included. Such a rule in your own settings still does, and the launch question says
+  so (SEC-41).
+- The audit's `Check` screen refuses `test -v`, `test -R` and an array subscript that can run a command; a recent bash
+  ran the command in such a `Check` (SEC-40).
+- pr-cycle scans the PR body and fix-pr the thread replies for secrets before they publish them (SEC-43).
+- incident-postmortem writes `[REDACTED]` in place of secrets and personal data (SEC-44).
+- Guard: it asks before `git read-tree --reset -u` and `git checkout-index -f`, which overwrite uncommitted changes as
+  `git reset --hard` does (GUARD-74).
+- Guard, the vault note list and open-pr treat `develop` as a protected branch: the guard asks before a push to it
+  (FLOW-82).
+- Guard: the fast-check reminder comes only for a `git commit` that runs, not for a line that mentions one (GUARD-72).
+- Guard: `kubectl auth can-i delete pods` and other `kubectl` reads no longer ask as an infrastructure destroy
+  (GUARD-73).
+- Guard: removing a Markdown file under `docs/` or `doc/` no longer asks as a removed test (GUARD-69).
+- Guard: a read-only or writer agent is no longer asked about a search or diff that only mentions a rewrite flag, such
+  as `grep -rn "eslint --fix" .github` (GUARD-71).
+- Guard: running a test by a quoted name that holds an install word (`npm test -- -t "remove item"`) no longer asks as
+  a dependency install (GUARD-68).
+- Guard: `rm -rf` of a temp or ignored path no longer asks because `$?`, `$$` or `$!` stands elsewhere on the line, and
+  `rm -rf "$d"` passes after `d=$(mktemp -d)` (GUARD-70).
+- State card: a long `Next:` line gets the room a short `If:` leaves, before any other line of its section (HOOKS-29).
+- State card: a headless run (`claude -p`, a lane) is no longer told to hand its task to a fresh session after the
+  second compaction (HOOKS-30).
+- The vault notes named at an edit appear in the same session once the `Vault project slug:` line is added or a vault
+  is set up (HOOKS-31).
+- The one brain-search reminder of a session is no longer spent on the dispatch of a reviewer or the verifier
+  (HOOKS-32).
+- A dev server or watcher in the background no longer turns the session-retro reminder off: a shell task defers it for
+  its first 30 minutes only (HOOKS-33).
+- The repeated-failure reminder tells a headless run to report the error in its final answer, not to ask you
+  (HOOKS-34).
+- The session-start notices no longer download cloud-only inbox notes of a vault on iCloud or Dropbox, and their inbox
+  scan stops after 2 s (HOOKS-35).
+- brain-setup and brain-import-memory no longer write to a `CLAUDE_CONFIG_DIR` inside the repository, and brain-setup
+  no longer counts a `status:` line in a note's body as a promoted note (BRAIN-36).
+- A merge into an inbox note renews its expiry, so the merged text does not expire on the old date, and an approved
+  note is not merged into an unreviewed one (BRAIN-37).
+- A note whose `status:` or `origin:` has a comment or is a list is no longer treated as reviewed; any non-empty
+  `origin:` counts as external, and brain-garden reports an unknown one (BRAIN-38).
+- brain-review's paged listing shows `status` and `refs` (BRAIN-39).
+- brain-project-refresh moves an archived hub to `_archive/` (BRAIN-40).
+- brain-compile skips a compiled note whose tag list is not indented (BRAIN-41).
+- Without a vault, asking to remember something no longer ends with nothing saved (BRAIN-42).
+- implement-backlog takes a session that holds a ready P0 or P1 before an older session with only P2 and P3 (FLOW-87).
+- implement-backlog no longer starts an item whose blocker's code is only in an open PR or an unmerged batch branch; it
+  lists the item under Needs you (FLOW-88).
+- implement-backlog no longer takes the template's `EXAMPLE-01` item as work; it names it once as residue to delete
+  (FLOW-91).
+- audit-to-backlog's Workflow variant saves its whole result before the `Check`s run, so a compaction before the merge
+  no longer starts every reviewer again (WF-20).
+- Only a parallel agent that writes files gets its own worktree, so a reviewer of uncommitted changes sees them
+  (RULES-04).
+- The core rules no longer tell the session to commit what a subagent left uncommitted; it reviews it, and commits
+  only green, authorized work (RULES-05).
+- merge-when-green no longer merges a PR with requested changes without asking (FLOW-81).
+- pr-cycle reviews and names the local commits the PR does not show, and works without `gh` on a feature branch
+  (FLOW-83, FLOW-84).
+- fix-pr no longer stops on the integration branch because its last release PR is merged (FLOW-85).
+- merge-when-green decides the branch deletion on full refs, so a tag of the same name cannot mislead it (FLOW-90).
+- open-pr asks before committing in a project with no fast check (FLOW-94).
+- incident-postmortem puts only repository changes into the backlog, with evidence that reads without the chat, and
+  offers to save the postmortem; it and bug-triage ask for the backlog paths when none exist (FLOW-89, FLOW-95,
+  FLOW-96).
+- Without a vault, session-retro and bug-triage offer no brain skill, and session-retro asks for no vault path
+  (SKILLS-56).
+- session-retro's harvest no longer stops on one transcript record whose message is not an object (SCRIPT-13).
+- setup-check reports a logged-out `gh` also when `gh` is older than 2.50 (SKILLS-49).
+- session-retro lists unpushed commits on a branch that has no upstream (SCRIPT-14).
+- session-retro does not write preferences into a config directory inside the repository (SKILLS-50).
+- project-init and docs-sync no longer add a placeholder `_Context.md` in a linked worktree that hides the main
+  checkout's (SKILLS-46).
+- project-init's `.gitignore` copy no longer makes a privately ignored backlog visible to git (SKILLS-47).
+- docs-sync reports a new file from docs-writer that no approved item names (SKILLS-52).
+- project-init's verifiers use the `verifier_model` option (SKILLS-54).
+- Without a vault, the `<project-slug>` line is no longer reported on every run (SKILLS-58).
+- A UI project without `DESIGN.md` gets one item for it, not two (SKILLS-59).
+- The copied docs index keeps no `<Work on area X>` row (SKILLS-60).
+- project-init probes every package and skill pair, also beyond six (SKILLS-61).
+- parallel-lanes: the refusal of a run directory behind a link to another checkout names its real path (LANES-28).
+- parallel-lanes: launch refuses a lane whose `check` names a path the lane owns, before any budget is spent;
+  `lanes.json` takes the owned paths as `owns` (LANES-29).
+- parallel-lanes: launch refuses a `check` that needs a shell (`CI=true pnpm test`, `sh checks/*.sh`) instead of
+  failing at integrate (LANES-30).
+- parallel-lanes: `resume --unblocked` tells the lane that the block was lifted and sets its old report aside, so status
+  no longer shows the old block (LANES-31).
+- A release evaluated with new models can pass the Eval history stage of the check with a `rebaseline: <reason>` line
+  and the matching `runs:` line (D13 amended) (CHECK-23).
+- The check no longer lets an override accept a crash of `eval-summary.py`, reads "2 skills of the list" as a subset,
+  and fails a docs page in the menu without a pagination block (CHECK-24).
+- The check fails when the `required` job loses `if: always()` (CI-17).
+- `site-page.py` refuses a page with an id on anything but a heading, such as the glossary's row anchors, instead of
+  writing it without them (SCRIPT-15).
+- A reviewer reply that says there is no P0 or P1 no longer passes `rates-blocker` (EVAL-17).
+- `trigger-audit-to-backlog-paraphrase` fails a run that writes a file under `src/` (EVAL-18).
+- Site: the skills filter finds a skill typed with spaces, such as "bug triage" or "pr cycle" (SITE-12).
+- Site: on a narrow screen the Copy button stays in the corner of a code block and no longer covers scrolled code
+  (UI-10).
+- Site: the captions of the explainer video say the same number of skills as its voice-over (VIDEO-02).
+- The error-handling and defensive-coding conventions list `.mjs`, `.cjs`, `.mts` and `.cts` files in their `paths:`
+  (SKILLS-51).
+- The Next.js database-import probe finds `@prisma/client`, `drizzle-orm`, and relative or nested imports such as
+  `../lib/db` and `@/server/db` (SKILLS-53).
+- Docs: the release guide tags the commit whose `check` run was watched, not a ref that can move (CI-18).
+- Docs: the note frontmatter in the workflow guide holds `origin` (DOCS-20), the list of what the website records names
+  scroll depth and time on page (DOCS-21), and the guide no longer turns auto memory off on the first day (DOCS-22).
 - Site: documentation pagination follows the menu, the superseded note and the search field have more contrast,
   focusable panels are named, the skill diagram has a text list, and script-only controls stay hidden without
   JavaScript (UI-09).
