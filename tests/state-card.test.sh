@@ -22,7 +22,8 @@ run() {
   if [ -s "$tmp/stderr" ]; then echo "FAIL stderr for: $1 $2" >&2; sed 's/^/  /' "$tmp/stderr" >&2; failed=1; fi
 }
 
-repo="$tmp/repo dir"
+# A long name: the worktree line must pass the card's cap with a short temp path (Linux /tmp) too.
+repo="$tmp/repo dir with a name long enough to pass the cap"
 mkdir -p "$repo/docs/plans"
 git -C "$repo" init -q -b main 2>/dev/null
 git -C "$repo" config core.excludesFile /dev/null
