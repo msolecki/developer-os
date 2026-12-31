@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@685321d2cf0c">
+<meta name="dos-source" content="CHANGELOG.md@3d6a07f338d4">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -132,6 +132,8 @@ audit and say to use a workflow.</li>
 </ul>
     <h3 id="unreleased-fixed">Fixed</h3>
 <ul>
+<li>The repository check no longer fails when a shell's here-document file appears in the root for a moment, as in a
+sandbox that refuses <code>/tmp</code>.</li>
 <li>Session hooks no longer start a program that a repository's own git configuration or hooks name. In a repository
 delivered with its <code>.git</code> directory, brain-index ran a clean filter (a submodule's too), <code>gpg.program</code>, the
 <code>post-index-change</code> hook or a partial clone's remote command at session start when a vault was configured. SECURITY.md

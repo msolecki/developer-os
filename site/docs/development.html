@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@8e57d1cff447">
+<meta name="dos-source" content="docs/development.md@a66ac721fff8">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -111,7 +111,8 @@ and point a <code>Brain vault:</code> line in that directory's <code>CLAUDE.md</
       </table>
     </div>
     <p>The file set is tracked plus untracked-not-ignored files, so a new doc is checked before it is
-committed. The Workflow audit row's <code>grep</code> checks (the release gates in <code>release.yml</code> and <code>pages.yml</code>, the online zizmor
+committed; a shell's own here-document files (<code>sh-thd-&lt;number&gt;</code>), which a sandbox without <code>/tmp</code> puts in the root
+for a moment, are left out. The Workflow audit row's <code>grep</code> checks (the release gates in <code>release.yml</code> and <code>pages.yml</code>, the online zizmor
 step in <code>check.yml</code>) run earlier, before Agents.</p>
     <p>The stages up to Script tests run one after another. Those after it, Plugin validation to Workflow audit, run one after
 another in a background job that starts once <code>tests/guard-cpu.test.sh</code> has ended, so they share the time of the other

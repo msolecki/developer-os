@@ -862,7 +862,14 @@ rm -r "$r/docs/superpowers"
 
 # Built at run time for gitleaks; not `tr </dev/urandom | head`, which hangs where SIGPIPE is ignored (an agent's shell).
 printf 'token = "gh%s_%s"\n' p "$(python3 -c 'import secrets, string; print("".join(secrets.choice(string.ascii_letters + string.digits) for _ in range(36)))')" > "$r/leak.txt"
+cp "$r/leak.txt" "$tmp/leak"
 run "a secret in an untracked file" fail "leaks found"
+cp "$tmp/leak" "$r/sh-thd-1798681544"
+run "a shell's here-document file in the root is in no stage" pass
+cp "$tmp/leak" "$r/sh-thd-1-notes"
+run "a secret in a file named almost like a here-document's" fail "leaks found"
+mkdir "$r/sh-thd-12"; mv "$tmp/leak" "$r/sh-thd-12/notes"
+run "a secret in a directory named like a here-document's file" fail "leaks found"
 
 # GITLEAKS names a missing binary, as AGNIX does above.
 if mine; then
