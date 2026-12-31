@@ -1960,8 +1960,18 @@ TEST_EXCLUDE = lazy_regex(r"(?m)\b(?:testPathIgnorePatterns|modulePathIgnorePatt
                           r"|^(?:(?=[^\n]*(?:pytest|addopts))[^\n]*?|[ \t]*[\"'])--(?:ignore(?:-glob)?|deselect)(?![\w-])")
 
 
+def doc_file(path):
+    """A Markdown file under a project's `docs/` or `doc/` (`docs/specs/x.md`), which is no test. Only a relative path on a
+    line without expansions: a view reads `$docs/x` as `docs/x`. `tests/docs/x.md` is a fixture, so it stays a test."""
+    parts = path.split("/")
+    first = next((p for p in parts[:-1] if p in TEST_DIRS or p in ("docs", "doc")), None)
+    return path.endswith(".md") and first in ("docs", "doc") and not (LINE["vars"] or path[0] in "/~" or ".." in parts)
+
+
 def drops_tests(words, pos=None):
-    """`rm`/`git rm` of a test file, or `mv` of one to `.bak`, `.disabled` or `.skip`; temp paths pass."""
+    """`rm`/`git rm` of a test file, or `mv` of one to `.bak`, `.disabled` or `.skip`; temp paths and doc_file() pass."""
+    def test(path):
+        return TEST_PATH.search(path) and not doc_file(path)
     pos = starts(words) if pos is None else pos
     for i in pos:
         name = words[i].rsplit("/", 1)[-1]
@@ -1969,20 +1979,20 @@ def drops_tests(words, pos=None):
             continue
         for tail in readings(words[i + 1:]):
             args = [w for w in tail if not w.startswith("-") and not scratch(w)]
-            if name == "rm" and any(TEST_PATH.search(a) for a in args):
+            if name == "rm" and any(test(a) for a in args):
                 return True
             if name == "mv" and len(args) > 1 and re.search(r"\.(bak|disabled|skip)$", args[-1]) and any(
-                    TEST_PATH.search(a) for a in args[:-1]):
+                    test(a) for a in args[:-1]):
                 return True
-    return any(sub == "rm" and any(TEST_PATH.search(x) for x in rest if not x.startswith("-"))
+    return any(sub == "rm" and any(test(x) for x in rest if not x.startswith("-"))
                for sub, rest in git_subs(words, pos))
 
 
 # Facts about the Bash line that a view no longer shows (it drops `$`), set by main() before the scan.
 LINE = {"cwd": None, "tmpdir": False, "cd": True, "vars": True, "pushvar": True, "elsewhere": True, "pushcfg": True,
         "substvar": True, "spaced": False, "dlsub": False, "hookspath": False, "fakeflag": False, "tarvar": False,
-        "fakelist": False, "textsign": False,
-        "tempvars": frozenset(), "headers": frozenset()}
+        "fakelist": False, "textsign": False, "feeds": True, "hidden": True, "glued": "",
+        "tempvars": frozenset(), "made": frozenset(), "headers": frozenset()}
 # Only `$TMPDIR`/`${TMPDIR}` before `/` or the word's end name the temp root; `${TMPDIR:-x}` is any other expansion.
 TMPDIR_REF = lazy_regex(r"\$(?:TMPDIR|\{TMPDIR\})(?=[/\s'\";&|()<>`]|\\[\"ntr]|$)")
 # A `git push` whose own command holds `$` or a backquote: the views drop `$`, so its refspec cannot be read.

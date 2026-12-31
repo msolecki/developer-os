@@ -3950,6 +3950,26 @@ git checkout-index -a
 git checkout-index -f --help
 echo git checkout-index -f -a
 EOF
+# GUARD-69: a Markdown file under docs/ is no test, whatever the directory below is called
+table pass '' <<'EOF'
+git rm docs/specs/a-spec.md
+rm docs/specs/a.md
+rm ./doc/specs/a.md
+git rm packages/web/docs/specs/a.md
+mv docs/specs/a.md docs/specs/a.md.bak
+EOF
+table ask 'guard:tests' <<'EOF'
+rm specs/a.spec.ts
+git rm specs/a.md
+rm tests/docs/a.md
+git rm docs/specs/a.spec.ts
+git rm -r docs/specs
+rm docs/../tests/a.md
+rm $docs/tests/a.md
+rm /srv/docs/app/tests/a.md
+git rm docs/specs/a.md tests/b.test.ts
+mv tests/a.md tests/a.md.bak
+EOF
 
 [ $fail -eq 0 ] && echo "guard: all passed (shard $shard, $case_no cases in all)"
 exit $fail
