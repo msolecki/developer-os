@@ -357,7 +357,7 @@ appends a line to `errors.jsonl` in the plugin data directory, next to the guard
 `tests/check.test.sh` breaks a copy of the repository once per stage it covers and expects that
 stage's message; it runs the whole check once per case (several minutes), so `scripts/check.sh` runs it
 only when `CI` is set (GitHub Actions sets it), split into one shard per CPU run side by side, each in its own copy
-(`CHECK_TEST_SHARD=K/N` runs every Nth case from the Kth on): after changing `scripts/check.sh`, run `sh tests/check.test.sh` yourself;
+(`CHECK_TEST_SHARD=K/N` runs every Nth case from the Kth on): after changing `scripts/check.sh`, a `scripts/check-*.py` it runs, or a file that a case edits or renames, run `sh tests/check.test.sh` yourself;
 it copies the tree of the current directory, so run it from the checkout under test, not by another checkout's path;
 with `CI` set, its pass cases fail unless `agnix`, `skill-scanner` and `node` are on `PATH`, since the check fails a stage whose tool is missing in CI;
 it sets `CHECK_TEST_COPY`, so the check in its copies skips the Script tests, Skill scan and Workflow audit stages, which the top-level run already ran, and `tests/guard-cpu.test.sh` skips its CPU-time limits;

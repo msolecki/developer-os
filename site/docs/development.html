@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/development.md@a66ac721fff8">
+<meta name="dos-source" content="docs/development.md@6b0d7443739f">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -374,7 +374,7 @@ appends a line to <code>errors.jsonl</code> in the plugin data directory, next t
 <code>tests/check.test.sh</code> breaks a copy of the repository once per stage it covers and expects that
 stage's message; it runs the whole check once per case (several minutes), so <code>scripts/check.sh</code> runs it
 only when <code>CI</code> is set (GitHub Actions sets it), split into one shard per CPU run side by side, each in its own copy
-(<code>CHECK_TEST_SHARD=K/N</code> runs every Nth case from the Kth on): after changing <code>scripts/check.sh</code>, run <code>sh tests/check.test.sh</code> yourself;
+(<code>CHECK_TEST_SHARD=K/N</code> runs every Nth case from the Kth on): after changing <code>scripts/check.sh</code>, a <code>scripts/check-*.py</code> it runs, or a file that a case edits or renames, run <code>sh tests/check.test.sh</code> yourself;
 it copies the tree of the current directory, so run it from the checkout under test, not by another checkout's path;
 with <code>CI</code> set, its pass cases fail unless <code>agnix</code>, <code>skill-scanner</code> and <code>node</code> are on <code>PATH</code>, since the check fails a stage whose tool is missing in CI;
 it sets <code>CHECK_TEST_COPY</code>, so the check in its copies skips the Script tests, Skill scan and Workflow audit stages, which the top-level run already ran, and <code>tests/guard-cpu.test.sh</code> skips its CPU-time limits;
