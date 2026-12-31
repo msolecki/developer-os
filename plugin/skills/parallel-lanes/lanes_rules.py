@@ -282,7 +282,10 @@ def validate(cfg, screen=True):
     integrate, skips the rule on commands that run anything: the launch applied the one of its version."""
     if not isinstance(cfg, dict):
         return ["lanes.json: not an object"]
-    errors = ["lanes.json: unknown key %s" % k for k in sorted(set(cfg) - {"root", "base", "max_turns", "manifests", "lanes"})]
+    errors = ["lanes.json: unknown key %s" % k for k in sorted(set(cfg) - {"root", "base", "trusted", "max_turns", "manifests",
+                                                                                     "lanes"})]
+    if not isinstance(cfg.get("trusted", False), bool):
+        errors.append("lanes.json: trusted is not true or false (step 1's decision; without it the repository is not trusted)")
     root = cfg.get("root")
     if not (isinstance(root, str) and os.path.isabs(root) and os.path.isdir(root)):
         errors.append("lanes.json: root is not an absolute path to a directory")

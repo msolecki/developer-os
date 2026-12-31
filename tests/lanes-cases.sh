@@ -67,6 +67,7 @@ cat > "$STUB/stdin-$lane"
 echo "$$" > "$STUB/pid-$lane"
 printf '%s\n' "$@" > "$STUB/args-$lane"
 env | grep '^GIT_CONFIG_' | sort > "$STUB/env-$lane"
+echo "${GIT_NO_LAZY_FETCH-unset}/${GIT_ALLOW_PROTOCOL-unset}" > "$STUB/fetch-$lane"
 printf '%s\n' "$PWD" >> "$STUB/pwd-$lane"
 sid=
 prev=
@@ -543,6 +544,32 @@ ln -s "$other/docs/plans/lanes/run" "$R"
 for sub in status clean; do
   has "$sub refuses a link to a run of another checkout" "is refused: it is reached through a symlink" "$(l "$sub" "$R" 2>&1)"
 done
+# SEC-37: `claude -p` asks for no trust, so the project hooks of an untrusted repository and its .mcp.json servers stay out of a
+# lane: only the user's settings are loaded. lanes.json says when the repository is trusted; without it, it is not.
+mkrepo untrusted
+rm -f "$STUB/result-a" "$STUB/exit-a"
+l launch "$R" > /dev/null 2>&1
+settle
+nosettings="--setting-sources user --strict-mcp-config "
+has "launch keeps the project hooks of an untrusted repository out of the lane (SEC-37)" "$nosettings" "$(tr '\n' ' ' < "$STUB/args-a")"
+has "a lane of an untrusted repository keeps the lane settings (SEC-37)" '--settings {"outputStyle":"default"} ' "$(tr '\n' ' ' < "$STUB/args-a")"
+expect "its git fetches no missing object (SEC-38)" "1/" "$(cat "$STUB/fetch-a")"
+l resume "$R" a > /dev/null 2>&1
+settle
+has "resume keeps the project hooks of an untrusted repository out too (SEC-37)" "$nosettings" "$(tr '\n' ' ' < "$STUB/args-a")"
+mkrepo trusted
+sed 's/"max_turns": 50/"trusted": true, &/' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+l launch "$R" > /dev/null 2>&1
+expect "a run of a trusted repository launches (SEC-37)" 0 $?
+settle
+args=$(tr '\n' ' ' < "$STUB/args-a")
+hasnt "a trusted repository's lanes keep its settings (SEC-37)" "--setting-sources" "$args"
+hasnt "a trusted repository's lanes keep its MCP servers (SEC-37)" "--strict-mcp-config" "$args"
+expect "a trusted repository's lanes may fetch (SEC-38)" "unset/unset" "$(cat "$STUB/fetch-a")"
+mkrepo trustword
+sed 's/"max_turns": 50/"trusted": "no", &/' "$R/lanes.json" > "$R/lanes.tmp" && mv "$R/lanes.tmp" "$R/lanes.json"
+has "a trusted that is no boolean is refused (SEC-37)" "lanes.json: trusted is not true or false" "$(l launch "$R" 2>&1)"
+
 # SEC-38: `programs` names what a repository's own git config would start, and starts none of it.
 mkrepo cfgprograms
 expect "a repository whose git config names no program passes (SEC-38)" "none" "$(l programs "$repo" 2>&1)"

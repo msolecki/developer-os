@@ -202,7 +202,9 @@ def lane_args(cfg, lane):
     drop = lane.get("drop_deny", [])
     paths = [p for p in cfg["manifests"] + DENY if p not in drop] + GIT_DENY
     deny = [rule % p for p in paths for rule in ("Edit(%s)", "Write(%s)")]
-    args = (["--model", lane["model"]] if "model" in lane else []) + [
+    # `claude -p` shows no trust dialog: a third-party repository's settings hooks and .mcp.json servers would just start.
+    foreign = [] if cfg.get("trusted") is True else ["--setting-sources", "user", "--strict-mcp-config"]
+    args = (["--model", lane["model"]] if "model" in lane else []) + foreign + [
         "--max-turns", str(int(cfg["max_turns"])), "--max-budget-usd", str(lane["budget_usd"]),
         # stream-json writes one event per line as the lane works, so status can show its last action.
         "--output-format", "stream-json", "--verbose", "--settings", LANE_SETTINGS,
@@ -210,10 +212,11 @@ def lane_args(cfg, lane):
     return args + (["--disallowedTools"] + deny if deny else [])
 
 
-def lane_env():
+def lane_env(trusted):
     """The lane's environment with core.hooksPath forced to /dev/null: its allowed `git commit` runs no hook a lane wrote.
-    The lane still runs the project's fast check itself; only git's hooks are off."""
-    env = dict(os.environ)
+    The lane still runs the project's fast check itself; only git's hooks are off, and in a repository that is not trusted
+    the fetch of a missing object."""
+    env = dict(os.environ) if trusted else no_fetch_env()
     try:
         n = max(int(env.get("GIT_CONFIG_COUNT", "0")), 0)
     except ValueError:
@@ -234,11 +237,11 @@ def open_private(path, mode, **kwargs):
     return open(path, mode, opener=opener, **kwargs)
 
 
-def spawn(script, args, cwd, log, mode):
+def spawn(script, args, cwd, log, mode, trusted):
     """Starts the lane as the leader of a new session (setsid), so the end of the caller's turn does not kill it."""
     with open_private(log, mode) as out:
         p = subprocess.Popen(["sh", "-c", script, "lane"] + args, cwd=cwd, stdin=subprocess.DEVNULL, stdout=out,
-                             stderr=subprocess.STDOUT, start_new_session=True, env=lane_env())
+                             stderr=subprocess.STDOUT, start_new_session=True, env=lane_env(trusted))
     return p.pid
 
 
@@ -729,7 +732,8 @@ def launch(run, flag=""):
     started = sorted(started_before)
     for (name, sid, _), argv in zip(plans, argvs):
         try:
-            pid = spawn(START, argv, tree_of(root, run, name), os.path.join(run, "log-%s.txt" % name), "wb")
+            pid = spawn(START, argv, tree_of(root, run, name), os.path.join(run, "log-%s.txt" % name), "wb",
+                        cfg.get("trusted") is True)
         except (OSError, ValueError) as e:
             fail("%s: cannot start: %s" % (name, e),
                  "started before it: %s; check them with status, and once the cause is fixed start the rest with "
@@ -785,7 +789,8 @@ def resume(run, name, flag=""):
     log = os.path.join(run, "log-%s.txt" % name)
     with open_private(log, "a", encoding="utf-8") as f:
         f.write("--- resumed %s\n" % time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
-    pid = spawn(CONTINUE, [text, "--resume", sid] + lane_args(cfg, lane), tree, log, "ab")
+    pid = spawn(CONTINUE, [text, "--resume", sid] + lane_args(cfg, lane), tree, log, "ab",
+                cfg.get("trusted") is True)
     with open(os.path.join(run, "pids.txt"), "a", encoding="utf-8") as f:
         f.write("%s %d %s\n" % (name, pid, sid))
     print("%s %d %s" % (name, pid, sid))
