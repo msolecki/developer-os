@@ -174,14 +174,12 @@ promise it makes.
   head` never ends where SIGPIPE is ignored, as in an agent's shell.
 - **Breaks if changed:** the check fails on its own test file, or the test hangs under an agent.
 
-## skill-usage reads transcripts; session-retro must not
+## session-retro reads past transcripts only with a window
 
-- **Where:** `plugin/skills/skill-usage/SKILL.md`, `plugin/skills/session-retro/SKILL.md`
-- **Looks like:** a contradiction between two skills.
-- **Why it is deliberate:** skill-usage is invoked by the user, counts fixed patterns with `usage.py` (Skill
-  calls, skill listings, hook contexts that name a skill, agent dispatches, Reads under the vault) and prints counts
-  only, never content, names of files or paths. session-retro runs on a hook nudge and works from the
-  conversation in context; only with a window argument does its `harvest.py` read past transcripts, of this
-  repository unless asked, redacted and without file names.
+- **Where:** `plugin/skills/session-retro/SKILL.md`
+- **Looks like:** a retro that ignores the history on disk.
+- **Why it is deliberate:** session-retro runs on a hook nudge and works from the conversation in context; only with a
+  window argument does its `harvest.py` read past transcripts, of this repository unless asked, redacted and without
+  file names.
 - **Breaks if changed:** session-retro reading transcripts would pull other projects' content into
   the session unasked.

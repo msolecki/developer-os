@@ -68,7 +68,6 @@ skill project-init
 skill release-changelog
 skill session-retro
 skill setup-check
-skill skill-usage
 skill spec
 skill testing-conventions
 skill typescript-conventions

@@ -204,17 +204,15 @@ in [when to use which](docs/workflow.md#built-in-commands-with-similar-names).
   client-reply, docs-sync, project-baseline, project-init (adopt developer-os in a repository in one
   pass), parallel-lanes (independent tasks as headless lanes, one worktree each, integrated locally).
 - **Session skills:** session-retro (end-of-session wrap-up: state check, cleanup proposals,
-  Done / Not done / Needs you, plan update or close, approval-gated capture) and skill-usage
-  (read-only report of how often your personal and project skills fired locally, with
-  keep/merge/rewrite-description/remove suggestions and a health check; plugin skills on request), and setup-check (read-only report of what the
-  machine lacks; the checks are listed under [Requirements](#requirements)).
+  Done / Not done / Needs you, plan update or close, approval-gated capture) and setup-check (read-only report of what
+  the machine lacks; the checks are listed under [Requirements](#requirements)).
 - **Conventions skills:** comments-conventions,
   error-handling-conventions, defensive-coding-conventions, monitoring-conventions,
   testing-conventions, typescript-conventions, web-framework-conventions. Conventions skills are stack-specific:
   TS/Next.js; other stacks on demand. They load when their description matches the work; `paths:` globs name the
   files they apply to.
 - **Built-in overlaps:** `/code-review`, `/security-review`, `/ship`, `/autofix-pr`, `/steward`, `/simplify`,
-  `/batch`, background sessions, `/recap`, `/insights`, `/goal`, `/skill-doctor`, `/doctor` and `/init`, and
+  `/batch`, background sessions, `/recap`, `/goal`, `/doctor` and `/init`, and
   `/commit-push-pr` from the separate commit-commands plugin, cover similar ground; [when to use which](docs/workflow.md#built-in-commands-with-similar-names).
 - **Agents:** architecture-reviewer, code-reviewer, database-reviewer, dependency-upgrader, docs-writer,
   frontend-reviewer, implementer, infra-reviewer, performance-engineer, qa-expert, research-analyst, scout,
