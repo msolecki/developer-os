@@ -239,6 +239,16 @@ def shell_operator(command):
     return None
 
 
+def needs_shell(command):
+    """Why a check cannot run without a shell although it is one command, or None: an assignment before the program, or a
+    glob outside quotes, which reaches the program as it is written."""
+    if "=" in shlex.split(command)[0]:
+        return "starts with a variable assignment"
+    # What a shell reads literally: an escaped character, a single-quoted and a double-quoted string.
+    bare = re.sub(r"\\.|'[^']*'|\"(?:[^\"\\]|\\.)*\"", "", command)
+    return "holds an unquoted glob" if re.search(r"[*?\[]", bare) else None
+
+
 def command_problems(name, key, command, screen=True):
     """fast_check becomes a Bash rule, where `)` or `,` would open another; check runs without a shell, and integrate runs
     it itself, so no lane is granted it and the rule on commands that run anything does not apply to it."""
@@ -257,6 +267,8 @@ def command_problems(name, key, command, screen=True):
                     % (name, shell_operator(command))]
         return ["%s: fast_check holds the shell operator %s, which would let the Bash rule cover a second command; "
                 "put the commands in a script and allow it as `sh <script>`" % (name, shell_operator(command))]
+    if key == "check" and screen and needs_shell(command):
+        return ["%s: check %s, and it runs without a shell; put the command in a script" % (name, needs_shell(command))]
     if key != "check" and not screen and every_command(command):
         return ["%s: %s allows every Bash command; name a command" % (name, key)]
     if key != "check" and screen and opens_any_command(command):
@@ -301,7 +313,7 @@ def validate(cfg, screen=True):
             errors.append("%s: model is not a model alias or id such as sonnet or claude-sonnet-5-6" % name)
         errors += command_problems(name, "fast_check", lane.get("fast_check"), screen)
         if "check" in lane:
-            errors += command_problems(name, "check", lane["check"])
+            errors += command_problems(name, "check", lane["check"], screen)
         allow = lane.get("allow", [])
         if not strings(allow) or any(re.search(r"[\x00-\x1f\x7f]", x) for x in allow):
             errors.append("%s: allow is not a list of single tool rules such as Bash(node check.mjs:*)" % name)
