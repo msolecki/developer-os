@@ -1965,16 +1965,21 @@ TEST_EXCLUDE = lazy_regex(r"(?m)\b(?:testPathIgnorePatterns|modulePathIgnorePatt
 
 def doc_file(path):
     """A Markdown file under a project's `docs/` or `doc/` (`docs/specs/x.md`), which is no test. Only a relative path on a
-    line without expansions: a view reads `$docs/x` as `docs/x`. `tests/docs/x.md` is a fixture, so it stays a test."""
+    line without expansions, since a view reads `$docs/x` as `docs/x`, and without a change of directory, which may lead
+    into the tests (`cd tests && rm docs/x.md`). `tests/docs/x.md` is a fixture, so it stays a test."""
+    if LINE["vars"] or LINE["cd"] or LINE["elsewhere"]:
+        return False
     parts = path.split("/")
     first = next((p for p in parts[:-1] if p in TEST_DIRS or p in ("docs", "doc")), None)
-    return path.endswith(".md") and first in ("docs", "doc") and not (LINE["vars"] or path[0] in "/~" or ".." in parts)
+    return path.endswith(".md") and first in ("docs", "doc") and not (path[0] in "/~" or ".." in parts)
 
 
 def drops_tests(words, pos=None):
     """`rm`/`git rm` of a test file, or `mv` of one to `.bak`, `.disabled` or `.skip`; temp paths and doc_file() pass."""
+    moved = any(w.startswith(("-C", "--chdir")) for w in words)  # `git -C tests`, `env -C tests`: see doc_file()
+
     def test(path):
-        return TEST_PATH.search(path) and not doc_file(path)
+        return TEST_PATH.search(path) and (moved or not doc_file(path))
     pos = starts(words) if pos is None else pos
     for i in pos:
         name = words[i].rsplit("/", 1)[-1]
@@ -3080,8 +3085,9 @@ def rereads(s):
 
 def test_names(s):
     """The quoted name of the test to run (`npm test -- -t "remove item"`) becomes `x`: the runner gets it as one argument.
-    Only one with a space and no NAME_UNSAFE character in it, which no package manager reads as a subcommand, after a test
-    runner's word, on a line where nothing rereads() it."""
+    Only one with a space and no NAME_UNSAFE character in it, which no package manager reads as a subcommand, on a line
+    where nothing rereads() it. The test runner's word comes right after the package manager, its options, `run` or `exec`:
+    a later `test` is another program's argument (`pnpm exec ssh test -t "rm -rf build now"`)."""
     if not PM_START.search(s) or QUOTES_UNSURE.search(s):
         return s
     spans = [m.span() for m in QUOTED_SPAN.finditer(s) if m.group(0)[0] != "\\"]
@@ -3092,6 +3098,8 @@ def test_names(s):
         if m.start() < last or (at < len(spans) and spans[at][0] < m.end()):  # read already, or text in quotes
             continue
         p, runs_test, valued = m.end(), False, False
+        pm_values = CLI_VALUE.get(m.group(0).split()[-1].rsplit("/", 1)[-1], PM_VALUE)
+        runner, skip = True, False  # the next operand may be the runner; the next word is an option's value
         while True:
             w = WORD.match(s, p)
             if not w:
@@ -3103,7 +3111,12 @@ def test_names(s):
                 out += [s[last:p - len(value)], "x"]
                 last = p
             valued = name is not None and not name.group(2) and not name.group(3)
-            runs_test = runs_test or TEST_WORD.fullmatch(word) is not None
+            if skip:
+                skip = False
+            elif runner and word.startswith("-"):
+                skip = word in pm_values
+            elif runner and word not in ("run", "exec"):
+                runner, runs_test = False, TEST_WORD.fullmatch(word) is not None
         if last < p:
             out.append(s[last:p])
             last = p
@@ -3257,8 +3270,8 @@ TEMP_ASSIGN = lazy_regex(r"[ \t\n]*(?:export[ \t]+)?([A-Za-z_]\w*)=(\"?)\$\(mkte
                          r"(?:;|&&|\n|$)")
 PLAIN_ASSIGN = lazy_regex(r"[ \t\n]*(?:export[ \t]+)?(?!PATH=)[A-Za-z_]\w*=(?:[\w./:@%+,-]|'[^']*'|\"[^\"$`\\]*\")*[ \t]*"
                           r"(?:;|&&|\n)")
-# What may redefine `mktemp`, a name or TMPDIR behind the line's back.
-TEMP_UNSURE = lazy_regex(r"(?:^|[\s;&|()`])(?:source|eval|alias)(?=\s)|(?:^|[;&|()`\n{]|\b(?:then|do|else)\b)[ \t]*\.(?=\s)"
+# What may redefine `mktemp`, a name or TMPDIR behind the line's back, or split an unquoted `$name` into other paths (IFS).
+TEMP_UNSURE = lazy_regex(r"(?<!\w)IFS(?!\w)|(?:^|[\s;&|()`])(?:source|eval|alias)(?=\s)|(?:^|[;&|()`\n{]|\b(?:then|do|else)\b)[ \t]*\.(?=\s)"
                          r"|mktemp[ \t]*\(|\bfunction[ \t]+mktemp|(?<![$\w{])TMPDIR|\$\{TMPDIR(?!\})")
 
 

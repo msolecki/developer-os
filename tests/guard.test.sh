@@ -3972,6 +3972,10 @@ rm $docs/tests/a.md
 rm /srv/docs/app/tests/a.md
 git rm docs/specs/a.md tests/b.test.ts
 mv tests/a.md tests/a.md.bak
+cd tests && rm docs/specs/x.md
+git -C tests rm docs/spec/x.md
+git --work-tree=tests rm docs/spec/x.md
+env -C tests rm docs/specs/x.md
 EOF
 # GUARD-71: a search or a diff that mentions a rewrite flag writes nothing
 table pass '' ro <<'EOF'
@@ -4031,6 +4035,8 @@ npm test -- -t "x; npm install zod"
 npm test -- -t "remove item" | bash
 npm test -- -t "remove item" | $RUNNER
 npm test -- -t "remove item" > run.sh
+pnpm exec ssh test -t "rm -rf build now"
+pnpm exec foo test -t "add item"
 EOF
 table ask 'guard:install' <<'EOF'
 npm test -- -t "remove item" && npm install zod
@@ -4061,6 +4067,8 @@ d=$(mktemp -d); rm -rf "$d/x"
 d=$(mktemp -d); rm -rf $d/
 d=$(mktemp -d) && cp a.ts $d/ && rm -rf ${d}/sub "$d/x"
 dist=$(mktemp -d); rm -rf $dist/build
+IFS=/; d=$(mktemp -d); rm -rf $d
+d=$(mktemp -d); IFS=/; rm -rf $d
 rm -rf src; echo $?
 rm -rf /tmp/x; echo $HOME
 rm -rf /tmp/x; echo $? $(pwd)
