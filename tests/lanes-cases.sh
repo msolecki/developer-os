@@ -1103,15 +1103,16 @@ hasnt "the fast_check refusal does not claim it runs no second command (LANES-06
 has "the fast_check refusal says the rule would cover a second command (LANES-06)" "Bash rule cover a second command" "$msg"
 
 # LANES-30: integrate runs the check's words without a shell, so nothing sets a variable or expands a glob.
-for c in 'CI=true pnpm test' 'A=1 B=2 sh check.sh' 'sh checks/*.sh' 'pytest tests/test_?.py' 'sh check[s]/a.sh' \
+for c in 'CI=true pnpm test' 'A=1 B=2 sh check.sh' 'sh checks/*.sh' 'pytest tests/test_?.py' \
   'grep -q "a*" src/*.ts'; do
   expect "check '$c' is refused: it needs a shell (LANES-30)" refused "$(cmdprob check "$c")"
 done
-for c in "node --test '**/*.test.js'" 'node --test "a?.js"' 'grep -q a\*b f.txt' 'sh -c "sh checks/*.sh"' 'pnpm test --grep=x' \
+for c in "node --test '**/*.test.js'" 'node --test "a?.js"' 'grep -q a\*b f.txt' 'sh -c "sh checks/*.sh"' 'pnpm test --grep=x' '[ -f dist/x.js ]' 'pnpm vitest run app/[id]/page.test.tsx' \
   "grep -q \"it's *\" f.txt"; do
   expect "check '$c' stays allowed: no shell is needed (LANES-30)" allowed "$(cmdprob check "$c")"
 done
 has "the refusal names the way out (LANES-30)" "put the command in a script" "$(cmdmsg check 'CI=true pnpm test')"
+has "the glob refusal says that quoting works (LANES-30)" "quote the glob" "$(cmdmsg check 'node --test **/*.test.js')"
 expect "without the screen a launched run's glob check is left to integrate (LANES-30)" allowed "$(unscreened check 'sh checks/*.sh')"
 
 # The rule on commands that run anything covers what a lane is granted: integrate runs `check` itself, no lane does.
