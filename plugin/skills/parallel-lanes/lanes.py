@@ -23,8 +23,8 @@ LANE_SETTINGS = '{"outputStyle":"default"}'
 # POSIX signal numbers, the same on macOS and Linux (the `signal` module is outside the D2 import allowlist).
 SIGTERM, SIGKILL = 15, 9
 # No `git diff`: its `--output=<file>` writes anywhere, such as the main checkout's .git/config or a shell rc file.
-TOOLS = ["Read", "Edit", "Write", "Glob", "Grep",
-         "Bash(git status:*)", "Bash(git add:*)", "Bash(git commit:*)"]
+# No bare Read, Edit or Write: such a rule approves any path, the run directory included; acceptEdits covers the worktree.
+TOOLS = ["Glob", "Grep", "Bash(git status:*)", "Bash(git add:*)", "Bash(git commit:*)"]
 # Never dropped: a lane-written .git, nested too, names a config whose core.fsmonitor or filters git would run.
 GIT_DENY = [".git", ".git/**", "**/.git", "**/.git/**"]
 # No lane-chosen config may run a command when this script itself calls git; nor may a bare repository a project carries.

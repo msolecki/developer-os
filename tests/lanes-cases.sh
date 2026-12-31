@@ -309,6 +309,13 @@ has "the manifest is denied" "Edit(package.json) Write(package.json) Edit(Makefi
 case "$args" in *"git diff"*) bad "the lane may run git diff, whose --output writes outside the worktree" ;; *) ok "the lane may not run git diff" ;; esac
 hasnt "a dropped deny path is not denied" "Edit(.claude/**)" "$args"
 hasnt "no permission bypass" "skip-permissions" "$args"
+# SEC-41: a bare Edit, Write or Read rule approves the tool outside the worktree too, the run directory included.
+granted=${args#*--allowedTools }
+granted=" ${granted%%--disallowedTools*}"
+has "the lane's allowed tools are read from its arguments (SEC-41)" " Bash(git add:*) " "$granted"
+for tool in Edit Write Read; do
+  hasnt "the lane has no bare $tool rule, which would reach outside its worktree (SEC-41)" " $tool " "$granted"
+done
 laneenv=$(tr '\n' ' ' < "$STUB/env-a")
 has "the lane's git runs no hooks: core.hooksPath is /dev/null" "GIT_CONFIG_KEY_0=core.hooksPath" "$laneenv"
 has "the lane's hooksPath value is /dev/null" "GIT_CONFIG_VALUE_0=/dev/null" "$laneenv"
@@ -349,7 +356,7 @@ expect "resume adds a pids.txt line with the same session id" 2 "$(grep -c "^a [
 args=$(tr '\n' ' ' < "$STUB/args-a")
 has "resume continues the session" "--resume $ida " "$args"
 has "resume keeps the model" "--model sonnet " "$args"
-has "resume keeps the budget, the output style and the tools" "--max-budget-usd 3 --output-format stream-json --verbose --settings {\"outputStyle\":\"default\"} --permission-mode acceptEdits --allowedTools Read Edit Write Glob Grep " "$args"
+has "resume keeps the budget, the output style and the tools" "--max-budget-usd 3 --output-format stream-json --verbose --settings {\"outputStyle\":\"default\"} --permission-mode acceptEdits --allowedTools Glob Grep " "$args"
 has "the log marks the resume" "--- resumed " "$(cat "$R/log-a.txt")"
 out=$(l status "$R")
 row=$(printf '%s\n' "$out" | grep '^| ⚠ a |')
