@@ -1423,7 +1423,10 @@ KUBE_VALUE = {"-n", "--namespace", "--context", "--cluster", "--user", "--kubeco
 
 def kube_reads(rest):
     """`kubectl` whose first operand is a read verb (`auth can-i delete pods`). A word after an option that is not known
-    to take a value or to stand alone may be either, so it is no verb."""
+    to take a value or to stand alone may be either, so it is no verb. Nor is any word on a line with an expansion: an
+    empty `$x` leaves the next word in its place (`kubectl -n $ns get delete pods`)."""
+    if LINE["vars"] or LINE["tmpdir"]:
+        return False
     k = 0
     while k < len(rest) and rest[k].startswith("-"):
         if rest[k] not in KUBE_VALUE and "=" not in rest[k]:

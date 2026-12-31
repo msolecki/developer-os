@@ -3932,6 +3932,9 @@ kubectl --context get delete pods
 kubectl > get delete pods
 kubectl get pods && kubectl delete pods x
 kubectl get pods -o name | xargs kubectl delete
+kubectl $get delete pods
+kubectl -n $ns get delete pods
+kubectl -n $TMPDIR get delete pods
 EOF
 # GUARD-74: git plumbing that overwrites uncommitted changes as `git reset --hard` does
 table ask 'guard:destroy' <<'EOF'
