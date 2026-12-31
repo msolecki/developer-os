@@ -96,14 +96,42 @@ DEV/quoted.md
 DEV/single.md
 DEV/unclosed.md" "$(run "$external" "$X")"
 
+# BRAIN-41: a tag list need not be indented; the closing fence and a list in the body are no tags.
+C=$T/compiled
+mkdir -p "$C/DEV"
+printf -- '---\nstatus: active\ntags:\n- release\n- compiled\n---\nrelease\n' > "$C/DEV/column-0.md"
+printf -- '---\nstatus: active\ntags:\n- release\n---\n- a compiled binary\nrelease\n' > "$C/DEV/body-list.md"
+expect "brain-compile leaves out a compiled note whose tag list is not indented" "DEV/body-list.md" "$(run "$compile" "$C")"
+
 listing=$(grep "^V='/path/to/vault'; rg -N " "$S/brain-review/SKILL.md")
 Y=$T/listing
 mkdir -p "$Y/_inbox"
-printf -- '---\nstatus: inbox\norigin: external\n---\nrelease\n' > "$Y/_inbox/web.md"
-expect "brain-review's paged listing shows origin" "_inbox/web.md:origin: external" "$(run "$listing" "$Y")"
+printf -- '---\nstatus: inbox\norigin: external\nrefs: ["my-app:a.ts"]\n---\nrelease\n' > "$Y/_inbox/web.md"
+expect "brain-review's paged listing shows status, origin and refs" '_inbox/web.md:origin: external
+_inbox/web.md:refs: ["my-app:a.ts"]
+_inbox/web.md:status: inbox' "$(run "$listing" "$Y")"
 
 setup=$(sed -n 's/.*that the template did not ship: `\(rg [^`]*\)`.*/\1/p' "$S/brain-setup/SKILL.md")
 expect "brain-setup counts a quoted or capitalized active status as promoted" "DEV/active-quoted.md
 DEV/active.md" "$(run "V='/path/to/vault'; $setup" "$W")"
+# BRAIN-36: the count reads the frontmatter only.
+expect "brain-setup counts no status shown in a note's body" "DEV/shows-archived.md" "$(run "V='/path/to/vault'; $setup" "$B")"
+
+# BRAIN-36: a CLAUDE_CONFIG_DIR inside the repository (a project's `env` block can set it) is no config directory.
+line=$(grep '^C=\$CLAUDE_CONFIG_DIR;' "$S/brain-setup/SKILL.md" | LC_ALL=C sort -u)
+expect "brain-setup and brain-import-memory set C with one line" "$line" \
+  "$(grep '^C=\$CLAUDE_CONFIG_DIR;' "$S/brain-import-memory/SKILL.md" | LC_ALL=C sort -u)"
+git init -q "$T/proj"
+mkdir -p "$T/proj/cfg" "$T/proj/sub" "$T/outside" "$T/plain/cfg"
+ln -s "$T/proj/cfg" "$T/link-in"
+# config DIR VALUE: the C the skills' line gives in DIR with CLAUDE_CONFIG_DIR=VALUE
+config() { (cd "$1" && HOME=$T/home CLAUDE_CONFIG_DIR=$2 bash -c "$line"'; printf "%s\n" "$C"'); }
+D=$T/home/.claude
+for v in "$T/proj/cfg" "$T/link-in" ../cfg "$T/proj"; do
+  expect "CLAUDE_CONFIG_DIR=$v inside the repository is ignored" "$D" "$(config "$T/proj/sub" "$v")"
+done
+expect "a CLAUDE_CONFIG_DIR outside the repository is kept" "$T/outside" "$(config "$T/proj" "$T/outside")"
+expect "outside a repository the CLAUDE_CONFIG_DIR is kept" "$T/plain/cfg" "$(config "$T/plain" "$T/plain/cfg")"
+expect "an unset or empty CLAUDE_CONFIG_DIR is ~/.claude" "$D" "$(config "$T/proj" '')"
 
 exit "$failed"

@@ -25,7 +25,7 @@ The keyword search matches any line; brain-search's `note_keys.py` then reads `s
 V='/path/to/vault'
 rg -il0 -g '*.md' -g '!_archive/' -g '!templates/' -g '!_views/' -g '!_reports/' -e 'release' -e 'changelog' "$V" |
   xargs -0 -r python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/brain-search/note_keys.py" -0 --status active --not-external |
-  xargs -0 -r rg -U --files-without-match '(?m)^tags:[^\n]*(?:\n[ \t]+-[^\n]*)*?[^a-z\n-]compiled(?:[^a-z-]|$)'
+  xargs -0 -r rg -U --files-without-match '(?m)^tags:[^\n]*(?:\n[ \t]*-(?:[ \t][^\n]*)?)*?[^a-z\n-]compiled(?:[^a-z-]|$)'
 ```
 
 Read the `summary` and `tags` of each candidate first (`rg -H '^(summary|tags):'`), then read in full at most 8 that are actually about the topic. If fewer than two remain, stop and say a compiled note needs at least two sources.
