@@ -2316,9 +2316,10 @@ def feeds(names):
 
 
 def feeds_line(line):
-    """feeds() over the commands of every segment."""
+    """feeds() over the commands of every segment, LATE_RUNNERS included."""
     segs = map(split_words, re.split(r"[;&|()`]", line))
-    return feeds({words[i].rsplit("/", 1)[-1] for words in segs for i in exec_positions(words)})
+    names = {words[i].rsplit("/", 1)[-1] for words in segs for i in exec_positions(words)}
+    return feeds(names) or bool(names & LATE_RUNNERS)
 
 
 def shell_fed(line):
@@ -3392,7 +3393,8 @@ SEARCH_RUNS = lazy_regex(r"-[A-Za-z]*O|--op|--pre")
 
 def only_searches(words, pos):
     """Every command of the segment is a search or a diff, whose words are text (`grep -rn "eslint --fix"`, `git diff -u
-    HEAD -- test`), and no command on the line may run that text (LINE["feeds"])."""
+    HEAD -- test`), and nothing on the line may run that text: a feeder, a command substitution or a variable in command
+    position (LINE["feeds"])."""
     names = [words[i].rsplit("/", 1)[-1] for i in pos if words[i] not in KEYWORDS]
     return (bool(names) and not LINE["feeds"] and all(n in SEARCHES or n == "git" for n in names)
             and all(sub in GIT_READERS for sub, _ in git_subs(words, pos))
@@ -5479,7 +5481,8 @@ def main():
         view(cmd, ";", mask=True), view(cmd, " ", mask=True)]))
     LINE["cd"] = any(re.search(r"(?:^|[\s;&|()`])(?:cd|chdir|pushd|popd)(?:[\s;&|()`]|$)", v) for v in views)
     LINE["elsewhere"] = LINE["cd"] or any(map(git_elsewhere, views))
-    LINE["feeds"] = agent(raw) not in READ_ONLY | WRITERS or any(map(feeds_line, views))
+    LINE["feeds"] = (agent(raw) not in READ_ONLY | WRITERS or re.search(r"\$\(|`", plain) is not None
+                     or runs_variable(plain) or any(map(feeds_line, views)))
     for v in views:
         # Past the hook timeout Claude Code would run the command unchecked, so a slow one asks instead.
         if time.monotonic() - began > SCAN_SECONDS or scan_cost(v) > SCAN_COST:

@@ -3979,6 +3979,7 @@ git diff -u HEAD -- test
 git log -u -- test
 git -C app show -u HEAD -- test
 if grep -q -- --fix package.json; then echo yes; fi
+grep -rn "eslint --fix" "$DIR"; echo $?
 EOF
 table ask 'read-only' ro <<'EOF'
 npx eslint --fix src
@@ -3992,6 +3993,15 @@ grep -h "eslint --fix" notes.txt | sh
 git grep -O"eslint --fix" foo
 rg --pre "eslint --fix" foo
 sudo eslint --fix src
+$(grep -h "eslint --fix" notes.txt)
+`grep -h "eslint --fix" notes.txt`
+x=$(grep -h "eslint --fix" notes.txt); $x
+grep -h "eslint --fix" notes.txt | at now
+grep -h "eslint --fix" notes.txt | batch
+grep -h "eslint --fix" notes.txt | make -f -
+grep -h "eslint --fix" notes.txt | ${RUNNER}
+grep -h "eslint --fix" notes.txt | sudo "$RUNNER"
+grep -h "eslint --fix" notes.txt | 2>/dev/null $RUNNER
 EOF
 check pass "$(fag developer-os:implementer 'git diff -u HEAD -- test')"
 check ask "$(fag developer-os:implementer 'npx eslint --fix src')" "read-only git"
