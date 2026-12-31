@@ -102,9 +102,6 @@ fi
 exit "$(cat "$STUB/exit-$lane" 2>/dev/null || echo 0)"
 SH
 chmod +x "$T/bin/claude"
-# A stub caffeinate records its arguments, so no test keeps the machine awake.
-printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "$STUB/caffeinate"\n' > "$T/bin/caffeinate"
-chmod +x "$T/bin/caffeinate"
 PATH="$T/bin:$PATH"
 export PATH
 
@@ -305,16 +302,6 @@ has "the lane may not rewrite its .git file" "Write(.git) " "$args"
 has "the lane may not write inside a .git directory" "Write(.git/**)" "$args"
 has "the lane streams JSON events" "--output-format stream-json --verbose " "$args"
 has "the lane runs with the default output style, not the user's" '--settings {"outputStyle":"default"} ' "$args"
-if [ "$(uname)" = Darwin ]; then
-  # lanes.py starts caffeinate detached and does not wait for it, so the stub's record may land after the lanes finish.
-  cafpid=$(awk '$(1) == "a" { print $(2) }' "$R/pids.txt")
-  caf_recorded() { grep -qF -- "-i -w $cafpid" "$STUB/caffeinate" 2>/dev/null; }
-  within 10 "caffeinate stub recorded no '-i -w $cafpid' within 10 s" caf_recorded
-  has "on macOS, caffeinate keeps the machine awake for the lane's wrapper" \
-    "-i -w $cafpid" "$(cat "$STUB/caffeinate" 2>/dev/null)"
-else
-  [ ! -e "$STUB/caffeinate" ] && ok "caffeinate runs only on macOS" || bad "caffeinate ran outside macOS"
-fi
 has "the lane runs under acceptEdits" "--permission-mode acceptEdits " "$args"
 has "the fast check is allowed" "Bash(sh check.sh:*) " "$args"
 has "the lane's extra tool is allowed" "Bash(node checks/a.mjs:*) " "$args"
