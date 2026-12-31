@@ -17,7 +17,8 @@ import _devos  # noqa: E402
 from lanes_rules import DENY, LANE, number, validate  # noqa: E402
 
 USAGE = ("usage: lanes.py launch <run-dir> [--missing] | status|conflicts <run-dir> | integrate <run-dir> [<lane> ...]"
-         " | resume <run-dir> <lane> [--unblocked] | stop <run-dir> <lane> | clean <run-dir> [--apply]")
+         " | resume <run-dir> <lane> [--unblocked] | stop <run-dir> <lane> | clean <run-dir> [--apply]"
+         " | programs <repository>")
 # A headless lane cannot answer: an output style with approval gates (tdd-enforcer) would stop it with no report.
 LANE_SETTINGS = '{"outputStyle":"default"}'
 # POSIX signal numbers, the same on macOS and Linux (the `signal` module is outside the D2 import allowlist).
@@ -84,12 +85,19 @@ def fail(*lines):
     sys.exit(1)
 
 
+def no_fetch_env():
+    """In a partial clone git fetches a missing object through a remote or ssh command the repository's config names; an
+    empty GIT_ALLOW_PROTOCOL also covers a git without GIT_NO_LAZY_FETCH."""
+    return dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL="")
+
+
 def git(cwd, *args, stdin_text=None):
     """Returns (exit code, stdout); (-1, "") when git cannot run there or timed out (then stderr names the operation)."""
     limit = WRITE_TIMEOUT if args[:1] and args[0] in WRITING_GIT else READ_TIMEOUT
     try:
         p = subprocess.run(("git",) + GIT_SAFE + ("-C", cwd) + args, stdout=subprocess.PIPE,
-                           stderr=subprocess.DEVNULL, universal_newlines=True, timeout=limit, input=stdin_text)
+                           stderr=subprocess.DEVNULL, universal_newlines=True, timeout=limit, input=stdin_text,
+                           env=no_fetch_env())
     except subprocess.TimeoutExpired:
         print("git %s timed out after %d s in %s and was killed; inspect that path before running this again"
               % (" ".join(args[:2]), limit, cwd), file=sys.stderr)
@@ -632,6 +640,34 @@ def one_line(text, limit):
     text = re.sub(r"\x1b\[[0-9;?]*[ -/]*[@-~]|[\x00-\x1f\x7f-\x9f]", " ", str(text))
     text = " ".join(text.split())
     return text if len(text) <= limit else text[:limit - 1] + "…"
+
+
+# Config keys whose value git starts as a program on status, add, commit, diff, merge or `worktree add`.
+PROGRAM_KEYS = re.compile(r"hook\..*\.command|filter\..*\.(clean|smudge|process)|merge\..*\.driver|core\.fsmonitor"
+                          r"|diff\.external|diff\..*\.(command|textconv)|gpg\.(.*\.)?program", re.S)
+
+
+def programs(path):
+    """Names every program the repository's own git config (local and worktree scope) would start, exit 1 when there is
+    one: in a repository that is not trusted the skill stops there for a yes. Reading the config starts none of them."""
+    root = checkout_root(path)
+    code, out = git(root, "config", "--list", "--show-scope", "-z")
+    parts = out.split("\0")
+    entries = list(zip(parts[::2], parts[1::2]))
+    if code != 0:  # git before 2.26 has no --show-scope: name the programs of every scope
+        code, out = git(root, "config", "--list", "-z")
+        entries = [("local", entry) for entry in out.split("\0")]
+    if code != 0:
+        fail("cannot read the git config of %s" % root)
+    found = []
+    for scope, entry in entries:
+        key, _, value = entry.partition("\n")
+        switch = key == "core.fsmonitor" and value.lower() in ("true", "false", "yes", "no", "on", "off", "1", "0")
+        if scope in ("local", "worktree") and PROGRAM_KEYS.fullmatch(key) and value.strip() and not switch:
+            found.append("%s = %s" % (one_line(key, 200), one_line(value, 2000)))
+    print("\n".join(found) or "none")
+    if found:
+        sys.exit(1)
 
 
 def launch(run, flag=""):
@@ -1751,7 +1787,8 @@ def git_bytes(root, limit, *args):
     """(exit code, stdout bytes, cut): at most `limit` bytes of git's stdout; cut is true when there was more. A git that
     outlives READ_TIMEOUT is killed: (-1, b"", False), and stderr names the operation, as git() does."""
     try:
-        p = subprocess.Popen(("git",) + GIT_SAFE + ("-C", root) + args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        p = subprocess.Popen(("git",) + GIT_SAFE + ("-C", root) + args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                             env=no_fetch_env())
     except OSError:
         return -1, b"", False
     deadline = time.monotonic() + READ_TIMEOUT
@@ -2128,7 +2165,7 @@ def integrate(run, *names):
 def main():
     argv = sys.argv[1:]
     commands = {"launch": launch, "status": status, "conflicts": conflicts, "resume": resume, "integrate": integrate,
-                "stop": stop, "clean": clean}
+                "stop": stop, "clean": clean, "programs": programs}
     flags = {"launch": "--missing", "clean": "--apply"}
     if not argv or argv[0] not in commands:
         ok = False
@@ -2148,8 +2185,9 @@ def main():
     run = os.path.realpath(argv[1])
     if not os.path.isdir(run):
         fail("%s: not a directory" % argv[1])
-    # Before the lock, which writes into the directory. stop only signals a lane's own processes and must always work.
-    if argv[0] != "stop":
+    # Before the lock, which writes into the directory. stop only signals a lane's own processes and must always work;
+    # programs takes the repository itself, before there is a run directory.
+    if argv[0] not in ("stop", "programs"):
         require_own_run(argv[1], run)
     locked = argv[0] in ("launch", "resume", "integrate") or argv[0] == "clean" and len(argv) == 3
     lock = lock_run(run) if locked else None

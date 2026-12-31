@@ -543,6 +543,42 @@ ln -s "$other/docs/plans/lanes/run" "$R"
 for sub in status clean; do
   has "$sub refuses a link to a run of another checkout" "is refused: it is reached through a symlink" "$(l "$sub" "$R" 2>&1)"
 done
+# SEC-38: `programs` names what a repository's own git config would start, and starts none of it.
+mkrepo cfgprograms
+expect "a repository whose git config names no program passes (SEC-38)" "none" "$(l programs "$repo" 2>&1)"
+git -C "$repo" config filter.x.smudge "touch '$T/program-marker'; cat"
+git -C "$repo" config filter.x.clean "touch '$T/program-marker'; cat"
+git -C "$repo" config filter.y.process "touch $T/program-marker"
+git -C "$repo" config hook.Planted.event post-checkout
+git -C "$repo" config hook.Planted.command "touch $T/program-marker"
+git -C "$repo" config merge.m.driver "touch $T/program-marker"
+git -C "$repo" config core.fsmonitor "touch $T/program-marker"
+printf '* filter=x merge=m\n' > "$repo/.git/info/attributes"
+printf '[filter "users"]\n\tsmudge = users-own-tool\n' > "$T/users.gitconfig"
+mkdir -p "$repo/sub"
+out=$(GIT_CONFIG_GLOBAL="$T/users.gitconfig" l programs "$repo/sub" 2>&1)
+expect "a git config that names programs stops with exit 1 (SEC-38)" 1 $?
+has "a config-defined hook of an untrusted repository is named with its command (SEC-38)" "hook.Planted.command = touch $T/program-marker" "$out"
+has "a smudge filter of an untrusted repository is named with its command (SEC-38)" "filter.x.smudge = touch '$T/program-marker'; cat" "$out"
+has "its clean filter is named (SEC-38)" "filter.x.clean = " "$out"
+has "its filter process is named (SEC-38)" "filter.y.process = " "$out"
+has "its merge driver is named (SEC-38)" "merge.m.driver = " "$out"
+has "its fsmonitor program is named (SEC-38)" "core.fsmonitor = " "$out"
+hasnt "a filter of the user's own global config is not the repository's (SEC-38)" "users-own-tool" "$out"
+[ ! -e "$T/program-marker" ] && ok "naming the programs starts none (SEC-38)" || bad "a program of the git config ran while it was named"
+git -C "$repo" config core.fsmonitor true
+hasnt "the built-in fsmonitor is no program (SEC-38)" "core.fsmonitor" "$(l programs "$repo" 2>&1)"
+# A partial clone fetches a missing object through a command its config names: lanes.py's git may not fetch.
+mkdir -p "$T/envgit"
+printf '#!/bin/sh\necho "${GIT_NO_LAZY_FETCH-unset}/${GIT_ALLOW_PROTOCOL-unset}"\n' > "$T/envgit/git"
+chmod +x "$T/envgit/git"
+cat > "$T/envgit.py" <<'PY'
+import importlib.util, sys
+s = importlib.util.spec_from_file_location("lanes", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+print(m.git(".", "status")[1].strip(), m.git_bytes(".", 99, "show")[1].decode().strip())
+PY
+expect "lanes.py's git fetches no missing object (SEC-38)" "1/ 1/" "$(PATH="$T/envgit:$PATH" "$py" -I "$T/envgit.py" "$lanes" 2>&1)"
+
 # LANES-28: a run behind the user's own link, from a linked worktree to the main checkout's docs/plans: the refusal names the
 # real path, which works. A link git tracks is refused the same way.
 mkrepo ownlink
