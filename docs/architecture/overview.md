@@ -247,7 +247,7 @@ implement-backlog is the `Backlog: <todo path>, <done path>` line, defaulting to
 | Brain search | Vault Markdown (`rg`), skipping `_archive/`, `templates/`, `_views/` | - | Notes read go to the model provider |
 | Capture / compile | Session context; vault for duplicates | One new file in `_inbox/`, or, after the answer A, a paragraph appended to an existing note (capture) or the existing compiled note refreshed in place (compile) | Only as context |
 | Review / garden | Vault | Named moves and edits; `_reports/garden-log.md` | Only as context |
-| Notices hook | `plugin.json`, the user-level `settings.json` and `CLAUDE.md` (for the vault path), `_inbox/*.md` (first 2 KB), `_reports/garden-log.md` (last 4 KB) | Markers in the plugin data directory | Counts and dates only, to the user and as context |
+| Notices hook | `plugin.json`, the user-level `settings.json` and `CLAUDE.md` (for the vault path), `_inbox/*.md` (first 64 KB), `_reports/garden-log.md` (last 4 KB) | Markers in the plugin data directory | Counts and dates only, to the user and as context |
 | Setup | `vault-template/`, `~/.claude/CLAUDE.md`, `~/.claude/settings.json` | Vault files; the two config edits | No |
 | Session retro | `git`, `gh pr list` (read-only); with a window, this repository's past transcripts through `harvest.py` (redacted one-line snippets) | Approved items only | `gh` queries GitHub; snippets only as context |
 | PR skills | `git`, `gh` | Commits, pushes, PR body, thread replies after approval | Yes, to GitHub, after approval |

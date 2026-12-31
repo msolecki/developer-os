@@ -125,7 +125,10 @@ Stack preferences with your own defaults there too.
 
 The guard matches command text, so it decides only what needs your confirmation; quoting, aliases or a
 script can get past it. It is not a security boundary: for that, use Claude Code's permission rules and
-its sandbox (`/sandbox`). Inside the seven read-only agents a Bash call also asks before it writes, posts to
+its sandbox (`/sandbox`). One known gap: Claude Code runs the commit and push of its built-in `/ship` itself, and
+`PreToolUse` hooks [do not run for them](https://code.claude.com/docs/en/ship-command#permission-rules-and-hooks-that-apply-to-ship-and-steward),
+so the guard never sees them; a deny rule such as `Bash(git push *)` makes `/ship` leave that step to you.
+Inside the seven read-only agents a Bash call also asks before it writes, posts to
 GitHub or sends data out (gh comments, reviews and gists, `gh api` writes or GraphQL mutations, curl bodies or
 uploads, nc, scp, rsync, ssh); docs-writer, implementer and qa-expert ask before they post or send the same way,
 before a git write (implementer may `git add` explicit paths and `git commit` without `-a`), `gh pr checkout` or a

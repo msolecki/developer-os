@@ -366,6 +366,12 @@ nothing, while standard base64, which holds `/`, still adds up. A run of short d
 in an article title) of at most 120 characters is a slug, not data, and counts for neither rule; a longer one counts. This is a heuristic: it catches a pasted secret
 or a bulk payload, not a patient leak in small pieces.
 
+**Known gap:** the guard sees only the calls Claude Code sends to `PreToolUse`. Claude Code runs the commit and push of
+its built-in `/ship` itself, and
+[tool hooks do not run for them](https://code.claude.com/docs/en/ship-command#permission-rules-and-hooks-that-apply-to-ship-and-steward)
+(read 2026-12-31), so no guard rule applies there. A deny rule such as `Bash(git push *)` makes `/ship` leave that
+step to you; the repository's own git hooks still run.
+
 **Input:** the hook JSON on stdin; `tool_input.command` for Bash, Monitor and PowerShell, `tool_name` and `tool_input.file_path` for Edit, Write and MultiEdit (`notebook_path` and `new_source` for NotebookEdit, `url` for WebFetch), `old_string`/`new_string` for Edit, `edits` for MultiEdit and `content` for Write (for a test file, also the first MiB of the file on disk); `agent_type`, present when a subagent makes the call; `agent_id`, present inside a subagent or in-process teammate (the delegate check); `cwd`, the session's working directory when the hook runs (Claude Code's hooks reference lists it among the fields every event receives; it follows a `cd` and is the worktree root after the session enters a worktree), used for the worktree boundary and the project rules. Without `cwd` those two checks are skipped. Claude Code's tools reference no longer lists a MultiEdit tool (checked on 2026-11-23 against 2.1.330); the matchers and checks keep it, at no cost, for older versions that still send it.
 
 **Decision:** prints one line and exits 0:
