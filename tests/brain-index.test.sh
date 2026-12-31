@@ -458,6 +458,17 @@ cfg3 startup "$tmp/repo2"
 check "cross-project: an active _inbox/ note with empty project is listed with its summary" "$(has 'Same stack, other projects')$(printf '%s\n' "$out" | grep -c '^_inbox/node-approved.md — Approved lesson, still in the inbox folder.$')" "yes1"
 check "cross-project: an unreviewed _inbox/ note stays out" "$(has 'node-pending')$(has 'node-imported')" nono
 rm -f "$vault"/_inbox/*.md "$vault"/DEV/own-again.md
+# TEST-22: 14 own notes of about 165 bytes leave room for one of three 300-byte notes of other projects, on a short and on
+# a long temp path; the lines stay below the 25-note cap, so only the byte cap can cut the section.
+i=10
+while [ $i -lt 24 ]; do note "DEV/cap-own-$i.md" demo-app active "$(ago 1)" "$(printf '%0200d' 0)"; i=$((i + 1)); done
+wide=$(python3 -c 'print("ż" * 200)')
+for i in 1 2 3; do note "DEV/cap-cross-$i.md" other-app active "$(ago 1)" "$wide" "tags: [node]\n"; done
+cfg3 startup "$tmp/repo2"
+bytes=$(printf '%s\n' "$out" | wc -c | tr -d ' ')
+check "cross-project: the byte cap cuts the list" "$(lines '^DEV/cap-own-') $(lines '^DEV/cap-cross-') $([ "$bytes" -le 3000 ] && echo within || echo "$bytes bytes")" "14 1 within"
+check "cross-project: the byte cap applies below the note cap" "$([ "$(lines ' — ')" -lt 25 ] && echo yes || echo no)" yes
+rm -f "$vault"/DEV/cap-*.md
 unset vault
 
 # A CRLF user-level CLAUDE.md still names the vault (T14).
