@@ -301,6 +301,33 @@ expect "a js quote marker before a template string fails" fail "$unread"
 quote_fixture
 mkdir -p "$T/site/assets"; printf "var A = [\n/*quote:plugin/hooks/h.py*/ \"x\", /*quote:plugin/hooks/h.py*/ 'Run the fast check first if you have not (core rules).'];\n" > "$T/site/assets/q.js"
 expect "a later quoted literal does not cover an unread marker before it" fail "$unread"
+# CHECK-21: forms that were skipped without a message. jsq TEXT: a site script of one array that holds TEXT on line 2.
+jsq() { quote_fixture; mkdir -p "$T/site/assets"; printf 'var A = [\n%s\n];\n' "$1" > "$T/site/assets/q.js"; }
+said='Run the fast check first if you have not (core rules).'
+jsq "/*quote:plugin/missing.py*//*quote:plugin/hooks/h.py*/ '$said'"
+expect "two markers without a space: the first is reported, not joined to the second" fail "$unread"
+jsq "/*quote:plugin/hooks/h.py*/ 'Run the fast check first ' + 'and then deploy.'"
+expect "a concatenated quote fails" fail "site: site/assets/q.js:2: a quoted string is concatenated with +, so only its first part is checked"
+jsq "/*quote:plugin/hooks/h.py*/ 'Run the fast check first ' /* why */
+  + 'and then deploy.'"
+expect "a quote concatenated on the next line fails" fail "is concatenated with +"
+jsq "/** quote:plugin/hooks/h.py */ '$said'"
+expect "a quote marker in a doc comment fails" fail "$unread"
+jsq "//quote:plugin/hooks/h.py
+'$said'"
+expect "a quote marker in a line comment fails" fail "$unread"
+quote_fixture
+printf "<p>x</p>\n<p data-quote='plugin/hooks/h.py'>Anything.</p>\n" > "$T/site/q.html"
+expect "a single-quoted data-quote attribute fails" fail "site: site/q.html:2: a data-quote attribute is not read"
+quote_fixture
+printf '<p data-quote="plugin/hooks/h.py">Anything.\n' > "$T/site/q.html"
+expect "a data-quote element that is never closed fails" fail "site: site/q.html:1: a data-quote attribute is not read"
+quote_fixture
+printf "<script>\nvar A = /*quote:plugin/hooks/h.py*/ 'Run it twice.';\n</script>\n" > "$T/site/q.html"
+expect "a quote in an inline script is compared" fail "site: site/q.html: the text quoted from plugin/hooks/h.py is not in it: \"Run it twice.\""
+quote_fixture
+printf '<p>x</p>\n<script type="module">\nvar A = /*quote:plugin/hooks/h.py*/ "x";\n</script>\n' > "$T/site/q.html"
+expect "an unread marker in an inline script names its line" fail "site: site/q.html:3: a /*quote: marker is not followed by a single-quoted string"
 
 # The home Open Graph card's headline is the landing page's <h1>.
 base
@@ -377,6 +404,40 @@ elif [ -n "${CI:-}" ]; then
   echo "FAIL site.js: node not found" >&2; failed=1
 else
   echo "SKIP site.js top menu: node not found; CI runs it"
+fi
+
+# A control that does nothing without the script ships hidden with data-needs-script, and site.js shows it.
+for hit in 'index.html:href="#try-guard"' 'skills/index.html:id="skill-filter-box"' '404.html:role="search"'; do
+  if grep -F "${hit#*:}" "$root/site/${hit%%:*}" | grep -qF 'data-needs-script hidden'; then
+    echo "ok   site/${hit%%:*}: ${hit#*:} is hidden until the script runs"
+  else
+    echo "FAIL site/${hit%%:*}: ${hit#*:} is not hidden until the script runs" >&2; failed=1
+  fi
+done
+if command -v node >/dev/null 2>&1; then
+  out=$(node - "$site_js" <<'JS' 2>&1
+const fs = require('fs'), vm = require('vm');
+const controls = [{ hidden: true }, { hidden: true }];
+const none = () => Object.assign([], { forEach: Array.prototype.forEach });
+const el = () => ({ setAttribute() {}, appendChild() {}, style: {}, classList: { add() {} } });
+const document = {
+  documentElement: { getAttribute: () => '', classList: el().classList },
+  body: el(),
+  createElement: () => Object.assign(el(), { pathname: '/dos/' }),
+  querySelectorAll: sel => sel === '[data-needs-script]' ? controls : none(),
+  querySelector: () => null,
+  getElementById: () => null,
+};
+const window = { addEventListener() {}, matchMedia: () => ({ matches: false, addEventListener() {} }) };
+vm.runInNewContext(fs.readFileSync(process.argv[2], 'utf8'), { document, window, location: { pathname: '/dos/', search: '' } });
+process.exit(controls.some(c => c.hidden) ? 1 : 0);
+JS
+  ); rc=$?
+  if [ "$rc" -eq 0 ]; then echo "ok   site.js: shows the controls that need it"; else echo "FAIL site.js: shows the controls that need it" >&2; printf '%s\n' "$out" >&2; failed=1; fi
+elif [ -n "${CI:-}" ]; then
+  echo "FAIL site.js: node not found" >&2; failed=1
+else
+  echo "SKIP site.js hidden controls: node not found; CI runs it"
 fi
 
 [ "$failed" -eq 0 ] && echo "check-site: all passed"

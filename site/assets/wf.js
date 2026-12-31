@@ -106,7 +106,7 @@
       note.setAttribute('data-col', a.col);
       note.style.setProperty('--nc', 'var(' + a.c + ')'); noteSt.textContent = a.s;
       oldSt.textContent = a.old; oldSb.innerHTML = sup ? '<br>superseded_by: "[[queue-kafka]]"' : '';
-      old.style.setProperty('--nc', sup ? 'var(--muted)' : 'var(--ok)'); old.style.opacity = sup ? '0.7' : '1';
+      old.style.setProperty('--nc', sup ? 'var(--muted)' : 'var(--ok)'); old.classList.toggle('superseded', sup);
       cap.textContent = a.txt;
       btns.forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-a') === k ? 'true' : 'false'); });
     }

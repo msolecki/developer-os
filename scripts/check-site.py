@@ -12,8 +12,9 @@ only dos-source lines (a refreshed hash with no text change is the likely mistak
 was while another file of the skill (references/, scripts) changed.
 
 It also fails when text the site quotes from the plugin is not in the file it names: an element with
-data-quote="plugin/<file>" in site/**/*.html, or a string literal right after /*quote:plugin/<file>*/ in site/**/*.js;
-data-quote-fill="Bash, 3" (or `fill=Bash,3` in the comment) lists values the page shows where the message has a %d or %s.
+data-quote="plugin/<file>" in site/**/*.html, or a string literal right after /*quote:plugin/<file>*/ in site/**/*.js
+and in the inline scripts of a page; data-quote-fill="Bash, 3" (or `fill=Bash,3` in the comment) lists values the page
+shows where the message has a %d or %s. A marker in another form, or a literal continued with +, is an error.
 
 check-site.py [ROOT] since SOURCE HASH (ROOT may be left out before `since`) prints the last of SOURCE's 200 latest commits whose content has that dos-source
 hash, nothing when none has, so the Site stage can show the source diff since the page was written.
@@ -186,7 +187,12 @@ def size_errors():
 
 
 HTML_QUOTE = re.compile(r'<(\w+)\b([^>]*\bdata-quote="[^"]*"[^>]*)>(.*?)</\1>', re.S)
-JS_MARKER = re.compile(r"/\*\s*quote:")
+SCRIPT = re.compile(r"<script\b[^>]*>(.*?)</script>", re.S | re.I)
+# Markers are found loosely and read strictly, so a form that is not read is reported instead of skipped.
+HTML_MARKER = re.compile(r"<[A-Za-z][\w-]*\s[^<>]*?(?<![\w-])data-quote\s*=[^<>]*>")
+JS_MARKER = re.compile(r"(?:/\*+|//+)\s*quote:")
+# A "+" after the literal, with any blanks and comments before it.
+JS_CONCAT = re.compile(r"(?:\s|/\*(?:[^*]|\*(?!/))*\*/|//[^\n]*)*\+")
 # The path never runs past the marker's own "*/", so an unread marker cannot borrow a later marker's literal.
 JS_QUOTE = re.compile(r"/\*\s*quote:((?:(?!\*/)\S)+?)(?:\s+fill=([^*]*?))?\s*\*/\s*'((?:[^'\\]|\\.)*)'")
 # What a plugin message fills in at run time: a `%d`, `%s` or `%(name)s` the page shows as a value.
@@ -224,21 +230,38 @@ def quote_errors():
                 errs.append("site: %s: the text quoted from %s is not in it: \"%s\"; copy the plugin's current wording"
                             % (page, path, text))
 
+    def check_js(page, text, first_line):
+        for marker in JS_MARKER.finditer(text):
+            at = first_line + text.count("\n", 0, marker.start())
+            quote = JS_QUOTE.match(text, marker.start())
+            if not quote:
+                errs.append("site: %s:%d: a /*quote: marker is not followed by a single-quoted string, so nothing is "
+                            "checked" % (page, at))
+                continue
+            path, fill, literal = quote.groups(default="")
+            check(page, path, re.sub(r"\\(.)", r"\1", literal), fill)
+            if JS_CONCAT.match(text, quote.end()):
+                errs.append("site: %s:%d: a quoted string is concatenated with +, so only its first part is checked; "
+                            "write it as one literal" % (page, at))
+
     for page in sorted(glob.glob("site/**/*.html", recursive=True)):
-        for _, attrs, inner in HTML_QUOTE.findall(open(page, encoding="utf-8").read()):
+        text = open(page, encoding="utf-8").read()
+        read = set()
+        for element in HTML_QUOTE.finditer(text):
+            read.add(element.start())
+            _, attrs, inner = element.groups()
             fill = re.search(r'\bdata-quote-fill="([^"]*)"', attrs)
             check(page, re.search(r'\bdata-quote="([^"]*)"', attrs).group(1), text_of(inner),
                   html.unescape(fill.group(1)) if fill else "")
+        for tag in HTML_MARKER.finditer(text):
+            if tag.start() not in read:
+                errs.append("site: %s:%d: a data-quote attribute is not read, so nothing is checked; write "
+                            "data-quote=\"plugin/<file>\" on an element with a closing tag"
+                            % (page, text.count("\n", 0, tag.start()) + 1))
+        for script in SCRIPT.finditer(text):
+            check_js(page, script.group(1), text.count("\n", 0, script.start(1)) + 1)
     for page in sorted(glob.glob("site/**/*.js", recursive=True)):
-        text = open(page, encoding="utf-8").read()
-        for marker in JS_MARKER.finditer(text):
-            quote = JS_QUOTE.match(text, marker.start())
-            if quote:
-                path, fill, literal = quote.groups(default="")
-                check(page, path, re.sub(r"\\(.)", r"\1", literal), fill)
-            else:
-                errs.append("site: %s:%d: a /*quote: marker is not followed by a single-quoted string, so nothing is checked"
-                            % (page, text.count("\n", 0, marker.start()) + 1))
+        check_js(page, open(page, encoding="utf-8").read(), 1)
     return errs
 
 

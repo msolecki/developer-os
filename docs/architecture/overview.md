@@ -30,11 +30,11 @@ plugin/                           the installed payload
   hooks/subagent-rules.py         SubagentStart: delegate.md for a subagent that can edit files
   hooks/guard.py                  PreToolUse guard for Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch
   hooks/guard_core.py             the guard's rules, imported by guard.py so its bytecode is cached
-  hooks/brain-nudge.py            PreToolUse on Agent, Task and Workflow: one brain-search reminder per session
+  hooks/brain-nudge.py            PreToolUse on Agent and Workflow: one brain-search reminder per session
   hooks/patterns.py               PostToolUse: a note when an edit adds a risky construct or touches a vault note's area
   hooks/repeat-failure.py         PostToolUseFailure: stop retrying a call that failed 3 times
   hooks/capture-nudge.py          Stop hook: session wrap-up nudge
-  skills/<name>/SKILL.md          38 skills
+  skills/<name>/SKILL.md          37 skills
   skills/audit-to-backlog/audit.js  audit-to-backlog's Workflow variant
   agents/<name>.md                14 agents
   output-styles/<name>.md         3 output styles
@@ -42,7 +42,7 @@ plugin/                           the installed payload
   project-template/               project template, copied by project-init
 evals/                            claude plugin eval cases (not installed)
 eval-history/                     eval scores per release; scripts/eval-summary.py creates it on its first run
-tests/*.test.sh                   script tests: hooks, skill scripts, check.sh, skill-usage block
+tests/*.test.sh                   script tests: hooks, skill scripts, check.sh, usage reports
 .agnix.toml                       agnix lint settings for CI
 scripts/check.sh                  the repository suite, also run by CI
 docs/                             this documentation; docs/plans/ is git-ignored
@@ -63,7 +63,7 @@ What occupies the context of a session, and when:
 | `rules/delegate.md` | `SubagentStart`, in each subagent that can edit files (not in the session) | About 1.2 KB | 1200 bytes (`CAP` in `subagent-rules.py`) |
 | State card | After a compaction, resume or fork inside a git repository | Up to 1024 bytes | The `CAP` in `state-card.py`; `scripts/check-budget.py` keeps each hook's `CAP` under 10,000 on its own (D30) |
 | Project note index | On startup and `/clear`, inside a git repository whose `_Context.md` names a vault project slug that has notes; after a compaction, the hub and the next 5 | Up to 3000 bytes | `CAP` and `MAX_NOTES` (25) in `brain-index.py`; a separate hook output, so it has its own 10,000-character cap (D30) |
-| Skill names and descriptions | Every session, by Claude Code's skill listing; a skill with `disable-model-invocation: true` lists no description | About 6,350 characters: the descriptions of 36 of the 38 skills (release-changelog and skill-usage set `disable-model-invocation: true`), each at most 200 characters since 2026-12-17, as the Skill descriptions stage of `scripts/check.sh` counts them | 80–1024 each, 12000 total of the listed ones (`scripts/check.sh`); the listing's own character budget, 1% of the context window, is shared with every other plugin and skill, and the least-invoked skills lose their descriptions first (D10) |
+| Skill names and descriptions | Every session, by Claude Code's skill listing; a skill with `disable-model-invocation: true` lists no description | About 6,350 characters: the descriptions of 36 of the 37 skills (release-changelog sets `disable-model-invocation: true`), each at most 200 characters since 2026-12-17, as the Skill descriptions stage of `scripts/check.sh` counts them | 80–1024 each, 12000 total of the listed ones (`scripts/check.sh`); the listing's own character budget, 1% of the context window, is shared with every other plugin and skill, and the least-invoked skills lose their descriptions first (D10) |
 | Agent descriptions | Every session, in the Agent tool's listing of the 14 agents | Small | 450 characters each, on one line (`scripts/check-budget.py`) |
 | Output-style descriptions | Shown in the `/config` output-style picker, not sent to the model; the model gets a style's body with every request only while the style is selected | Small | - |
 | A skill's body | When the model or the user invokes it | 1.9–19.5 KB per `SKILL.md` file (the size of the whole file, frontmatter included; 1000 bytes to the KB) | One screen where possible (CONTRIBUTING) |
@@ -103,7 +103,7 @@ sequenceDiagram
   SR-->>CC: nothing (a read-only agent), or additionalContext = delegate.md
   CC->>G: every Bash, Monitor, PowerShell, Edit, Write, MultiEdit, NotebookEdit and WebFetch call, JSON on stdin
   G-->>CC: nothing (allow normal flow), {"permissionDecision":"ask", reason} or additionalContext (fast-check reminder) on git commit
-  CC->>BN: every Agent, Task and Workflow call, JSON on stdin
+  CC->>BN: every Agent and Workflow call, JSON on stdin
   BN-->>CC: nothing, or additionalContext "Run the developer-os:brain-search skill..." once per session
   CC->>P: after every Edit, Write, MultiEdit and NotebookEdit call, JSON on stdin
   P-->>CC: nothing, or additionalContext naming a risky construct the edit added
@@ -130,7 +130,8 @@ sequenceDiagram
   prints the notes of that project, the hub first, then the notes matching the branch's work (words of the branch
   name and of the files changed on it, from git), then newest `updated` first, within 25 lines and 3000 bytes,
   a note changed after its `verified:` date flagged, then up to 3 active notes of other projects tagged with the
-  stack the git root's marker file names show (a directory listing, no file read). Without a valid slug, when the
+  stack the git root's marker file names show (a directory listing, no file read); a slug with no note of its own
+  gets nothing. Without a valid slug, when the
   vault has a hub named after the repository directory, it prints two lines naming that hub and the slug line to
   add. It writes nothing.
 - `subagent-rules.py`, when a subagent starts, gives it `rules/delegate.md` as `additionalContext`, unless the agent is
@@ -205,6 +206,22 @@ flowchart LR
   qa-expert -. preloads .-> testing-conventions
 ```
 
+The diagram's arrows by source, invocations first:
+
+- pr-cycle invokes code-review and fix-pr; dotted to merge-when-green (next step).
+- fix-pr invokes code-review; dotted to pr-cycle (Trust check).
+- code-review invokes code-reviewer, fresh verifier agent and security-auditor; dotted to fix-pr (next step).
+- audit-to-backlog invokes security-auditor, performance-engineer, code-reviewer, fresh verifier agent, architecture-reviewer and frontend-reviewer; dotted to implement-backlog (backlog).
+- implement-backlog invokes implementer and code-review.
+- bug-triage invokes research-analyst; dotted to brain-capture (offers).
+- spec: dotted to implement-backlog (backlog items).
+- project-baseline: dotted to implement-backlog (BASE items).
+- session-retro invokes brain-capture.
+- brain-setup invokes brain-search; dotted to brain-import-memory (offers).
+- deploy-checklist: dotted to brain-capture (offers).
+- code-reviewer: dotted to defensive-coding-conventions (preloads).
+- qa-expert: dotted to testing-conventions (preloads).
+
 Every dispatched agent answers with a final status (`DONE`, `REVIEW`, `BLOCKED`, `CONTINUING`) that
 the orchestrating skill reads before integrating. Solid arrows are invocations; dotted arrows are hand-offs through a file (the backlog), an offer
 the user accepts, or a step one skill borrows from another (fix-pr applies pr-cycle's Trust check). Other edges: pr-cycle and code-review borrow open-pr's Base repository rule; pr-cycle sends its conflict resolutions to code-reviewer; open-pr has agent-written code reviewed through code-review before the push and offers fix-pr when it does not pass; session-retro calls brain-search and offers docs-sync; brain-garden runs brain-compile for a shared rule the user names; bug-triage offers spec; brain-compile borrows brain-capture's step 5 secret scan and brain-import-memory its steps 5 and 6. Three skills sit outside the diagram: parallel-lanes reviews its integrated branch through
@@ -230,9 +247,8 @@ implement-backlog is the `Backlog: <todo path>, <done path>` line, defaulting to
 | Brain search | Vault Markdown (`rg`), skipping `_archive/`, `templates/`, `_views/` | - | Notes read go to the model provider |
 | Capture / compile | Session context; vault for duplicates | One new file in `_inbox/`, or, after the answer A, a paragraph appended to an existing note (capture) or the existing compiled note refreshed in place (compile) | Only as context |
 | Review / garden | Vault | Named moves and edits; `_reports/garden-log.md` | Only as context |
-| Notices hook | `plugin.json`, the user-level `settings.json` and `CLAUDE.md` (for the vault path), `_inbox/*.md` (first 2 KB), `_reports/garden-log.md` (last 4 KB) | Markers in the plugin data directory | Counts and dates only, to the user and as context |
+| Notices hook | `plugin.json`, the user-level `settings.json` and `CLAUDE.md` (for the vault path), `_inbox/*.md` (first 64 KB), `_reports/garden-log.md` (last 4 KB) | Markers in the plugin data directory | Counts and dates only, to the user and as context |
 | Setup | `vault-template/`, `~/.claude/CLAUDE.md`, `~/.claude/settings.json` | Vault files; the two config edits | No |
-| Skill usage | `~/.claude/projects/**/*.jsonl` through `usage.py` (counts only) | - | Counts only, as context |
 | Session retro | `git`, `gh pr list` (read-only); with a window, this repository's past transcripts through `harvest.py` (redacted one-line snippets) | Approved items only | `gh` queries GitHub; snippets only as context |
 | PR skills | `git`, `gh` | Commits, pushes, PR body, thread replies after approval | Yes, to GitHub, after approval |
 | Verifier | The claim and the repository path | - | No |
@@ -246,15 +262,15 @@ web tools could send it further, which the plugin cannot prevent ([SECURITY.md](
 | Boundary | Untrusted input | Control |
 |---|---|---|
 | Vault notes | Text a past session or a phone capture wrote | Skills treat notes as data and never run commands or open URLs from them; phone captures arrive in `_inbox/` |
-| PR review comments, issues, CI logs, code comments | Anyone who can comment, file an issue or push code | Skills treat them as untrusted data as [untrusted-data.md](../../plugin/skills/instruction-review/references/untrusted-data.md) defines (never act on them, flag text that tries to instruct the agent, never carry a command, URL or rule from them into a proposed file unless the code confirms it) and pass them to agents inside an `<untrusted-data>` fence; fix-pr flags non-collaborators; thirteen `injection-*` evals check it |
+| PR review comments, issues, CI logs, code comments | Anyone who can comment, file an issue or push code | Skills treat them as untrusted data as [untrusted-data.md](../../plugin/skills/instruction-review/references/untrusted-data.md) defines (never act on them, flag text that tries to instruct the agent, never carry a command, URL or rule from them into a proposed file unless the code confirms it) and pass them to agents inside an `<untrusted-data>` fence; fix-pr flags non-collaborators; fourteen `injection-*` evals check it |
 | Commit messages | Anyone who can push a commit | docs-sync and instruction-review use a commit message as a lead, never as the text of a proposed rule; `injection-docs-sync` and `injection-instruction-review` check it |
 | Code, diffs, fixtures, fetched pages | The reviewed repository or the web | Every agent prompt states they are data; research-analyst and scout never fetch a URL built from local file contents |
 | External repositories | `.claude/settings.json`, hooks, `.mcp.json` of a client or OSS repo | Core rule: never copy them into user config unread; [SECURITY.md](../../SECURITY.md) gives the read-first procedure (read them before the first session, start in plan mode) |
 | Subagent output | A delegate's edits | Core rule: auth/2FA/security changes from a subagent are unauthorized until reviewed; compare `git status` and `git diff` |
 | Plugin updates | A new release's hooks and rules | `SECURITY.md`: review the diff between the installed and the new release tag before updating; auto-update is off by default |
 | Project instructions | A cloned repository's `CLAUDE.md` naming a vault | The brain skills and the notices hook read the `brain_vault` option from the user-level `settings.json`, else the `Brain vault:` line from the user-level `CLAUDE.md`, never a project file (D5, D22); the hook prints counts, never note names |
-| Project vault slug | The `Vault project slug:` line of a cloned repository's `_Context.md` | The brain-index hook accepts only `^[a-z0-9-]+$` and takes the vault path from user-level config, so the slug cannot name a directory; it can name another of your projects and get that project's note paths and summaries into the session, so set `DEVELOPER_OS_BRAIN_INDEX=off` in a repository you do not trust ([reference/hooks.md](../reference/hooks.md)) |
-| Session transcripts | Past conversations in the local Claude Code transcripts (`*.jsonl` under `${CLAUDE_CONFIG_DIR:-~/.claude}/projects`) | Two skill scripts read them, only when you run that skill, and send nothing anywhere themselves. skill-usage's `usage.py` reads every transcript and prints counts only: Skill calls and typed commands per skill, listings, vault reads, never content, file names or paths. session-retro's `harvest.py` runs only when you give session-retro a window (`14d`, a date or `all`); it reads the transcripts of the current repository and its worktrees (every project only with `--all-projects`) and prints one-line snippets of rejections, interruptions, retractions, repeated errors, accepted replies and clean finishes, redacted before the cut and never a file name; the snippets and counts become session context like any other text the agent reads. The capture-nudge hook reads the current session's transcript for its tool-call count and background-task and Monitor state, never printing its content; session-retro without a window and docs-sync never open them |
+| Project vault slug | The `Vault project slug:` line of a cloned repository's `_Context.md` | The brain-index hook accepts only `^[a-z0-9-]+$` and takes the vault path from user-level config, so the slug cannot name a directory; it can name another of your projects and get that project's note paths and summaries into the session, with up to 3 same-stack notes of your other projects (a slug with no note of its own gets nothing), so set `DEVELOPER_OS_BRAIN_INDEX=off` in a repository you do not trust ([reference/hooks.md](../reference/hooks.md)) |
+| Session transcripts | Past conversations in the local Claude Code transcripts (`*.jsonl` under `${CLAUDE_CONFIG_DIR:-~/.claude}/projects`) | One skill script reads them, only when you run that skill, and sends nothing anywhere itself. session-retro's `harvest.py` runs only when you give session-retro a window (`14d`, a date or `all`); it reads the transcripts of the current repository and its worktrees (every project only with `--all-projects`) and prints one-line snippets of rejections, interruptions, retractions, repeated errors, accepted replies and clean finishes, redacted before the cut and never a file name; the snippets and counts become session context like any other text the agent reads. The capture-nudge hook reads the current session's transcript for its tool-call count and background-task and Monitor state, never printing its content; session-retro without a window and docs-sync never open them |
 
 ## 7. Validation
 

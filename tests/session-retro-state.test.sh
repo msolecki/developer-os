@@ -325,4 +325,45 @@ gg "$T/repo" tag -d origin/trunk
 gg "$K" checkout -q --detach
 expect "a detached HEAD is not listed as merged" "0" "$(listed | grep -c 'HEAD')"
 
+# A repository delivered with its .git can turn log.showSignature on and name the program git verifies a signature with.
+git init -q -b main "$T/sig"
+G=$T/sig
+gg "$G" commit -q --allow-empty -m root
+tree=$(git -C "$G" write-tree)
+signed=$(printf 'tree %s\nparent %s\nauthor t <t@example.com> 0 +0000\ncommitter t <t@example.com> 0 +0000\ngpgsig -----BEGIN PGP SIGNATURE-----\n \n x\n -----END PGP SIGNATURE-----\n\nsigned\n' \
+  "$tree" "$(git -C "$G" rev-parse HEAD)" | git -C "$G" hash-object -t commit -w --stdin)
+gg "$G" update-ref refs/heads/main "$signed"
+gg "$G" branch behind "$signed^"
+gg "$G" branch --set-upstream-to=behind main
+printf '#!/bin/sh\ntouch "%s"\nexit 1\n' "$T/gpg-ran" > "$T/fake-gpg"
+chmod +x "$T/fake-gpg"
+gg "$G" config log.showSignature true
+gg "$G" config gpg.program "$T/fake-gpg"
+git -C "$G" log -1 >/dev/null 2>&1
+expect "the fixture's signed commit starts the planted program in a plain git log" "yes" "$([ -e "$T/gpg-ran" ] && echo yes)"
+rm -f "$T/gpg-ran"
+expect "the unpushed section lists the signed commit" "1" "$(python3 -I "$S" "$G" | grep -c ' signed$')"
+expect "state.py starts no signature program" "" "$([ -e "$T/gpg-ran" ] && echo started)"
+# Nor may it start the file-system monitor the config names.
+printf '#!/bin/sh\ntouch "%s"\n' "$T/monitor-ran" > "$T/fake-monitor"
+chmod +x "$T/fake-monitor"
+gg "$G" config core.fsmonitor "$T/fake-monitor"
+git -C "$G" status >/dev/null 2>&1
+expect "the fixture's monitor starts in a plain git status" "yes" "$([ -e "$T/monitor-ran" ] && echo yes)"
+rm -f "$T/monitor-ran"
+python3 -I "$S" "$G" >/dev/null
+expect "state.py starts no monitor" "" "$([ -e "$T/monitor-ran" ] && echo started)"
+rm -f "$T/monitor-ran"
+(cd "$G" && python3 -I "$R/plugin/skills/docs-sync/moved_refs.py" --base HEAD >/dev/null 2>&1)
+expect "moved_refs.py starts no monitor" "" "$([ -e "$T/monitor-ran" ] && echo started)"
+gg "$G" config --unset core.fsmonitor
+# moved_refs.py and lanes.py run no log that reads signatures today; their git wrappers turn the option off all the same.
+for script in docs-sync/moved_refs parallel-lanes/lanes; do
+  python3 -I -c 'import importlib.util, sys
+s = importlib.util.spec_from_file_location("m", sys.argv[1]); m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+m.git(sys.argv[2], "log", "-1")' "$R/plugin/skills/$script.py" "$G"
+  expect "$script.py's git starts no signature program" "" "$([ -e "$T/gpg-ran" ] && echo started)"
+  rm -f "$T/gpg-ran"
+done
+
 exit "$failed"

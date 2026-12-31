@@ -377,7 +377,7 @@ check "another project's note and the hub: never named" "$(has 'other-project')$
 vrun v1 src/webhook/retry.ts 'retry(4)'
 check "a note is named once per session" "$(has 'webhook-retry-limits')" no
 check "a file's later edits name no further notes" "$(has 'webhook-signing-secret')" no
-vrun v1 src/webhook/sign.ts 'sign(x)'
+vrun v1 src/webhook/signing.ts 'sign(x)'
 check "another file's first edit names its remaining note" "$(has 'webhook-signing-secret')" yes
 vrun v1 src/payout.ts 'round(x)'
 check "payout file: its own note" "$(has 'payout-rounding.md')" yes
@@ -385,6 +385,18 @@ vrun v2 src/billing.ts 'x = 1'
 check "unrelated file: silent" "$(result 'vault note')" silent
 vrun v3 src/legacy/importer.ts 'x = 1'
 check "a refs: path names its note" "$(has 'vendor-quirk.md')" yes
+check "a refs: match says covers" "$(has 'vendor-quirk.md covers importer.ts')" yes
+# HOOKS-25: one shared word is no match unless the file name and the note's own name both carry it.
+vnote DEV/unions.md active "Model states as a union." "tags: [state-machines]\n"
+vrun h1 docs/plans/.devos-state.md 'x'
+check "one shared tag word, also in the file name: not named" "$(has 'unions.md')" no
+vrun h2 src/webhook/sign.ts 'x = 1'
+check "one shared word from a directory: not named" "$(has 'webhook-signing-secret')" no
+vrun h3 src/payout.ts 'x = 1'
+check "a file-name word in the note's name: may cover" "$(has 'payout-rounding.md may cover payout.ts')" yes
+vrun h4 src/state/machine.ts 'x = 1'
+check "two shared words: may cover" "$(has 'unions.md may cover machine.ts')" yes
+rm "$vault/DEV/unions.md"
 vrun v4 src/webhook/retry.ts 'retry(3)' DEVELOPER_OS_BRAIN_INDEX=off
 check "brain-index off: no reminder" "$(result 'vault note')" silent
 vrun v5 src/webhook/retry.py 'x = eval(data)'

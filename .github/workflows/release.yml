@@ -38,7 +38,7 @@ jobs:
           # An ancestor is not enough: after a release merge every merged development commit is one, and main never held
           # its tree, so require main's first-parent line. grep reads to the end; -q would stop early and SIGPIPE git.
           git rev-list --first-parent origin/main | grep -x "$(git rev-parse "$TAG^{commit}")" >/dev/null \
-            || { echo "::error::$TAG is not a commit main itself pointed at; tag the release commit on origin/main (D39)"; exit 1; }
+            || { echo "::error::$TAG is not on main's first-parent line; tag the release commit on origin/main (D39)"; exit 1; }
           python3 scripts/check-release.py versions --tag "$TAG"
       # The tagged commit is on main, where the check workflow ran on push. Its `required` job passes only when `check`
       # and every `hooks` leg passed: a failed `required` run stops the release; one still running or not created yet

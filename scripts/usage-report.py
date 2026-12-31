@@ -1,6 +1,6 @@
-"""The usage reports the plugin's maintainer decides from: where skill calls come from (D7), guard asks per rule (D6)
-and what followed a skill call. Reads local transcripts and the guard's ask log; prints counts only, never content,
-file names or paths."""
+"""The usage reports the plugin's maintainer decides from: where skill calls come from (D7), guard asks per rule (D6),
+what followed a skill call and how the vault is read (D30). Reads local transcripts, the guard's ask log and the names
+of the vault's inbox files; prints counts only, never content, file names or paths."""
 import glob
 import json
 import os
@@ -9,11 +9,10 @@ import stat
 import sys
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                                "plugin", "skills", "skill-usage"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # -I leaves the script's directory off sys.path
 import usage
 
-USAGE = "usage: usage-report.py (--source | --asks | --outcomes [--all]) [<extra config dir> ...]"
+USAGE = "usage: usage-report.py (--source | --asks | --outcomes [--all] | --vault <dir>) [<extra config dir> ...]"
 MODES = ("--source", "--asks", "--outcomes")
 
 # Claude Code's own commands run no skill: with --all they take no outcomes over from the skill before them.
@@ -236,8 +235,15 @@ def asks(configs, day):
 
 
 def main(argv):
-    args = argv[1:]
-    modes = [a for a in args if a in MODES]
+    args, vault = argv[1:], None
+    if "--vault" in args:
+        i = args.index("--vault")
+        if i + 1 >= len(args) or args[i + 1].startswith("-") or not os.path.isdir(args[i + 1]):
+            print(USAGE, file=sys.stderr)
+            return 2
+        vault = args[i + 1]
+        args = args[:i] + args[i + 2:]
+    modes = [a for a in args if a in MODES] + (["--vault"] if vault else [])
     every = "--all" in args
     extra = [a for a in args if a != "--all" and a not in MODES]
     if any(a.startswith("-") for a in extra) or len(modes) != 1 or (every and modes != ["--outcomes"]):
@@ -251,8 +257,9 @@ def main(argv):
     elif modes == ["--outcomes"]:
         lines = outcomes(roots, every, tally)
     else:
-        scan = usage.Scan().run(roots)
-        lines, tally = source(scan), scan.tally
+        scan = usage.Scan(vault=vault).run(roots)
+        lines = usage.vault_report(scan, usage.today(), vault) if vault else source(scan)
+        tally = scan.tally
     for line in lines:
         print(line)
     usage.warn_format(tally, "usage-report.py")

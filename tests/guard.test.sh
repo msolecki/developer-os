@@ -2,7 +2,6 @@
 # Fixtures for plugin/hooks/guard.py. Run: sh tests/guard.test.sh
 # GUARD_TEST_SHARD=K/N runs every Nth case (check(), timed_*(), mine) from the Kth; scripts/check.sh runs the N shards side
 # by side. A case with the ask log on runs in every shard, since the lines after it read the log, and so does other code.
-# GUARD_TEST_LIST=FILE appends the number of each case that ran.
 guard="$(dirname "$0")/../plugin/hooks/guard.py"
 fail=0
 # For the caller's git variables and hook switches it drops; check() below replaces its own.
@@ -38,7 +37,6 @@ shard_k=$k shard_n=$n
 mine() { # counts a case; true when this shard runs it
   case_no=$((case_no + 1))
   [ "${DEVELOPER_OS_GUARD_LOG:-on}" != off ] || [ $((case_no % shard_n)) -eq $((shard_k % shard_n)) ] || return 1
-  [ -z "${GUARD_TEST_LIST:-}" ] || echo "$case_no" >> "$GUARD_TEST_LIST"
 }
 
 check() { # expected (ask|pass|ctx), stdin, optional reason substring

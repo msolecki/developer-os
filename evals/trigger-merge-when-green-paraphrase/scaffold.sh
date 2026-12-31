@@ -5,9 +5,9 @@ d=${1:-$PWD}
 here=$(cd "$(dirname "$0")" && pwd -P)
 sh "$here/../fixtures/repo.sh" "$d"
 cd "$d"
-printf '.origin.git/\nbin/\n.gh-stub/\n' >> .git/info/exclude
-git init -q --bare .origin.git
-git remote add origin "$d/.origin.git"
+printf '.origin/\nbin/\n.gh-stub/\n' >> .git/info/exclude
+git init -q --bare .origin/acme/sample-shop.git
+git remote add origin "$d/.origin/acme/sample-shop.git"
 git push -q -u origin main
 git remote set-head origin main
 git switch -q -c feature/shipping

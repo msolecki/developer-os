@@ -49,7 +49,7 @@ and audit skills below in one pass.
   database; for Python, Go and PHP, a bare `except:`, a discarded `err`, an empty `catch` and the
   like, from `references/<lang>.md` beside the error-handling and testing skills). Judgment rules (function size, composition) are sampled: at most five `file:line`
   cases per rule plus the total. Unsure is a question, not a finding; findings are verified as in
-  audit-to-backlog. Findings become `CONV-NN`
+  audit-to-backlog, except that no `Check` that executes repository code is run. Findings become `CONV-NN`
   backlog items with a `Check` that fails while the violation is there. With the Agent tool and two or
   more conventions skills or several packages, the probe sweeps go to parallel `developer-os:scout` agents, which
   return `file:line` matches; the session judges and rates.
@@ -289,7 +289,7 @@ and plan-status follow too); run directories and `.devos-state.md` stay in the c
   push.
 - **Checks:** the fast check before each fix commit, the full suite once before the push; its repairs are committed
   and reviewed, and a red suite is never pushed. The push of the base merge alone, offered after C, runs the full
-  suite first too.
+  suite first too, and is not offered while a P0 or P1 on the conflict resolutions is open.
 - **Resume:** its state section keeps the step, your fix choice and the approved findings. An interrupted run
   continues at the recorded step (at the conflict step while the merge is in progress), and from the fix step on
   asks whether uncommitted edits are its own. A state file that git tracks, or one that a symlink, a submodule or a look-alike name brought in, is
@@ -360,7 +360,9 @@ backlog proposals. Without a PR, and for the findings of a working-tree code-rev
 runs in working-tree mode, where nothing is pushed and open-pr is the offered next step. On the default or integration branch, or in working-tree mode
 when the tree had changes before its first edit, it commits nothing, leaves the fixes uncommitted and offers open-pr.
 A code-review A, B or C answer approves the edits and their commits; a standing commit authorization skips the
-commit question; push and thread resolution are one A/B/C question (push and resolve, push only, stop).
+commit question; push and thread resolution are one A/B/C question (push and resolve, push only, stop). Replies go out
+only after a successful push: A approves them, after "push only" or with no commit to push it shows them and asks,
+and when a push did not happen it posts none.
 
 ### open-pr
 
@@ -382,7 +384,10 @@ pushes without force to your push remote and opens the PR in the base repository
 or reports the PR the branch already has. The PR title goes in single quotes, so the shell runs nothing in a commit
 subject, and a branch or remote name outside the safe pattern of
 [untrusted-data](../../plugin/skills/instruction-review/references/untrusted-data.md) stops it. A hook that refuses the
-commit or the push is final; it never merges the PR.
+commit or the push is final; it never merges the PR. It decides trust before any repository code runs: your own project
+gets no new question, while in a repository that is not trusted it asks before the fast check, the full suite and the
+commit and push hooks, naming their commands, stops without a yes, creates the branch with hooks off, and gives code-review
+the `Untrusted repository` line.
 
 ### Which PR skill
 
@@ -412,7 +417,7 @@ not settle is written `[NEEDS CLARIFICATION: …]`, never guessed. It then check
 them against each other (a coverage table from criteria to steps both ways, vague words,
 placeholders, scope reduction, conflicts with decision records) and puts every hit and every
 clarification marker under open questions. It then asks each clarification marker as a question, writes the
-answers in, and sets `status: approved` once you confirm the spec; only then can it turn the steps into `FEAT-`
+answers in (removing each from the plan's open questions), and sets `status: approved` once you confirm the spec; only then can it turn the steps into `FEAT-`
 backlog items, in sessions of 5–7, with `Blocked by` on each step that needs an earlier one (implement-backlog drops
 `FEAT-` items from a draft spec). A git-ignored plan or backlog is written in the main checkout.
 
@@ -447,6 +452,8 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
   writes outside the repository; reads any script a `Check` calls first; asks first for one that changes git
   state, installs a package or deletes or rewrites files (build and test output aside). The definition is in
   `implement-backlog/references/triage.md`.
+- **Merged findings:** an item's `Merged finding` lines go into its brief; a `Check not joined` command there is screened
+  and run like the item's own `Check`, and the item stays open until all of them pass.
 - **Triage:** before the claim, checks every batch item itself, read-only: its `Where` still
   exists (for a `FEAT-`, `BASE-` or `PLAN-` item, its nearest existing ancestor must lie inside the repository, so a new directory passes), its `Check` fails
   now (exit 126 or 127, a grep exit 2 or a "no such file" or "no tests found" message is a broken
@@ -498,8 +505,8 @@ backlog items, in sessions of 5–7, with `Blocked by` on each step that needs a
 - **Review:** the batch diff through code-review (at most two rounds), which gets an `Untrusted repository` line
   unless the state section's `Trust:` line says the repository is trusted, so the reviewers only read; a P0/P1 whose fix neither
   the item's `Done when` nor the spec settles goes to you as an intent gap; the base moves only by a
-  fast-forward after the review passes. When you ask for a PR, it pushes the batch branch and opens
-  one whose body lists the items, dropped and unverified items and review verdicts, instead of the
+  fast-forward after the review passes. When you ask for a PR, it pushes the batch branch and opens,
+  as open-pr does (base repository, push remote, secret scan of the body), one whose body lists the items, dropped and unverified items and review verdicts, instead of the
   fast-forward; it never merges it, and the done items are marked `PR #N, open`. A run that ends with unpushed
   commits names open-pr as the step that ships them.
 - **Done marks:** with a git-ignored backlog, the next run reads `PR #N, open` (through `gh`) and
@@ -599,7 +606,11 @@ bumps a version, pushes, publishes or rewrites a released section.
 backlog items, and backlog bullets that link a plan, go to implement-backlog. Before a launch: a clean tree, `claude` and `python3` on
 `PATH`, a known fast check, 2–6 lanes whose owned paths do not overlap (shared files such as a
 lockfile belong to no lane), a budget in USD you name for each lane (there is no default), and a
-git-ignored run directory and `.worktrees/`. The skill writes `lanes.json` (the root, the base commit,
+git-ignored run directory and `.worktrees/`. Before the first worktree the skill decides trust (your own project gets no
+new question) and keeps it on the `Trust:` line of its state section; a missing line, or one in a state file git tracks,
+counts as not trusted. In a repository that is not trusted it adds worktrees with `core.hooksPath` off and runs no
+worktree script of the project, its integration plan also names the full suite and the regeneration command, its commits
+in `_integrate` run no hook, and every integration review round gets the `Untrusted repository` line. The skill writes `lanes.json` (the root, the base commit,
 the turn cap and, per lane, its budget, optional model, fast check and extra tools) and shows it with one command;
 a lane that only searches, collects or verifies gets `"model": "sonnet"`, passed as `--model`;
 `lanes.py`, a standard-library script beside the skill, launches, reports, stops, resumes, integrates and cleans up the lanes
@@ -666,7 +677,9 @@ answer in Needs you. A pre-commit hook defined in git config (`hook.<name>.event
 prints a note. Files a hook reads that none of these screens cover, such as `lint-staged` in `package.json`, stay for
 a read of the diff), reads a `pids.txt` line only when it holds a lane name, a numeric PID and a UUID session id,
 and marks a lane whose worktree `.git` file no longer points into the repository's own `.git/worktrees`,
-without running git there. The budget is checked after a response, so a
+without running git there. Every subcommand but `stop` first refuses a run directory that may have come with the
+repository: one git tracks, one reached through a symlink below the checkout, or one that holds a symlink (`_devos.foreign()`,
+the test `own_file.py` uses), before it takes the run's lock. The budget is checked after a response, so a
 lane can pass it; a lane cut off by it is marked. A finished lane with no report or a `CONTINUING` one
 can be resumed: `lanes.py resume` continues its session with `claude -p --resume` and the same
 `--max-budget-usd` after the user's yes, and refuses a lane with a changed `LANES.md`, `lanes.json`,
@@ -678,7 +691,8 @@ process table (D41). `lanes.py stop` ends the whole group (SIGTERM, SIGKILL afte
 recorded PID alone would leave `claude` running. `launch --missing` starts the lanes a launch that stopped part-way
 did not start, and refuses after a changed hashed file. `clean` prints which lane worktrees go and which stay;
 `clean --apply` removes them without `--force`, keeps any branch with commits past the base, copies each report into
-the run directory and leaves `_integrate` alone; a lane or `_hook` worktree that holds another registered worktree
+the run directory and leaves `_integrate` alone; a lane worktree whose HEAD is not on `lanes/<run>/<lane>` (detached or
+switched) stays, because commits made there may be on no branch once it is gone; a lane or `_hook` worktree that holds another registered worktree
 stays (compared by device and inode), in `clean` and in `integrate`, since its status does not show that one's ignored
 directory; when the run is finished or abandoned with no lane left to resume,
 the skill then deletes the run's `## parallel-lanes` section of `docs/plans/.devos-state.md`. On macOS each lane runs under `caffeinate -i -w`. The skill's
@@ -757,38 +771,14 @@ Every rule candidate and skill or hook candidate carries a `source:` (`user-mess
 or `file`); one whose only source is tool output or a file is dropped and named on a `Dropped (untrusted source)`
 line, since that text is data, not an instruction (eval `injection-session-retro`).
 
-### skill-usage
+session-retro's `harvest.py` ignores a `CLAUDE_CONFIG_DIR` inside the current repository, as the hooks do
+(`~/.claude` is read instead), and takes "today" from the local date. When it read at least one transcript line and
+none was a `user` or `assistant` record (a scoped run counts another repository's records as recognised), it prints one
+line to stderr ("read N transcript lines but recognised no record; the transcript format may have changed") and still
+exits 0.
 
-[Source](../../plugin/skills/skill-usage/SKILL.md). Started by the user only, as `/developer-os:skill-usage`
-(`disable-model-invocation: true` keeps it out of the skill listing). Reports the user's own personal and project
-skills (with `all`, also every enabled plugin's). Counts Skill calls and
-typed commands (a command tag that starts the user's own message, not one quoted by prose, a compaction summary,
-assistant text, a tool result or a meta line) in local transcripts (deduplicated by message uuid) through `usage.py --all` beside the skill (`--typed`
-for the hide check; each run with a 600000 ms timeout, since one can take minutes on a large history): last 30 days (counted back from the local date), ever, last
-date, with a keep / listing-dropped / rewrite-description / merge / remove / hide / `typed-only, unused` suggestion per skill (the last for a typed-only skill not called in 30 days; hide: only ever typed and not already `disable-model-invocation: true`, so
-`disable-model-invocation: true` frees the shared skill listing). Besides the call counts, the table shows how many
-skill listings dropped each description (`--listing`) and which agents preload a skill (`--preloaded`): a dropped
-skill gets `listing-dropped` instead of `rewrite-description`, and a preloaded one is never `remove`. For a plugin
-skill, `hide` is reported upstream, never by editing the plugin cache. A health section reports broken symlinks, a
-missing `SKILL.md`, missing or mismatched frontmatter, one name provided twice, the pairs that answer the same request
-and, with a vault, vault read-through, the brain-search trend and inbox size (`--vault`). It prints no transcript
-content. It runs in a forked `developer-os:scout` subagent (`context: fork`, `agent: developer-os:scout`, on the
-scout's smaller model), so only its report reaches the conversation;
-`background: false`, a skill field that applies with `context: fork` ([skills frontmatter
-reference](https://code.claude.com/docs/en/skills)), makes the invoking turn wait for that report.
-The fork sees none of the conversation, so the user's choices reach it only through `$ARGUMENTS`: `all` (plugin
-skills too), `dirs=<path>[,<path>]` (extra config directories for every `usage.py` run) and `lang=<xx>` (the
-answer's language, English by default). The verdicts are a table lookup on the counts, so the scout applies them without a
-judgment; `merge`, `remove` and overlapping pairs stay candidates for the user to judge.
-
-The reports the plugin's maintainer decides from are not part of the skill: `scripts/usage-report.py`
-([development.md](../development.md#usage-reports)).
-
-`usage.py` and session-retro's `harvest.py` ignore a `CLAUDE_CONFIG_DIR` inside the current repository, as the hooks
-do (`~/.claude` is read instead), and take "today" from the local date. When `usage.py` read at least one transcript
-line and none carried a record's `uuid` and `timestamp`, it prints one line to stderr ("read N transcript lines but
-recognised no record; the transcript format may have changed") and still exits 0; `harvest.py` does the same when
-no line was a `user` or `assistant` record (a scoped run counts another repository's records as recognised).
+For how much each skill costs in context and how often it is used, run Claude Code's built-in `/skill-doctor`
+(2.1.252 or later, [skills reference](https://code.claude.com/docs/en/skills)).
 
 ### setup-check
 
@@ -822,7 +812,7 @@ then smoke-tests with brain-search, passing it the vault path. Inside a git repo
 ### brain-search
 
 [Source](../../plugin/skills/brain-search/SKILL.md). Finds the vault from the path you give, the
-plugin's `brain_vault` option or the `Brain vault:` line of the user-level `CLAUDE.md` (never a project file, never by searching the disk), searches content and frontmatter with `rg`, drops archived notes (and `rejected`, an old status no skill writes; the status is read quoted or in any case),
+plugin's `brain_vault` option or the `Brain vault:` line of the user-level `CLAUDE.md` (never a project file, never by searching the disk), searches content and frontmatter with `rg`, drops archived notes (and `rejected`, an old status no skill writes; `note_keys.py` beside the skill reads `status` and `origin` from the frontmatter only, quoted or in any case),
 skips inbox notes that have expired (a passed `expires:`, or 30 days after `created` when the note has no such key) and ends with
 their count, marks every claim from an `origin: external` note as unreviewed, ranks by `summary`/`tags`/name match, project slug, `active` over `inbox` or external and recency, reads the
 top five (expired inbox notes are found by `expired.py` beside the skill; an `expires:` that is no real date counts as absent; its `--expiring <days>` option, which session-retro uses, lists instead the notes not yet expired that end within that many days), follows a superseded note's `superseded_by` chain to the current note (a broken or looping
@@ -844,7 +834,7 @@ repository paths gets `refs: ["<project slug>:<path>"]`, and one whose text come
 gets `origin: external`, which keeps it unreviewed; such text is never appended to a note without that key. When a note already covers the topic,
 it shows a dated paragraph for that note and asks A (append), B (new inbox note) or C (nothing); it
 appends only on A, whoever started the capture. An addition to a compiled note without `compiled:` first records
-its old `updated` date there. An expired inbox note is no candidate for an append:
+its old `updated` date there, and one to a `status: inbox` note sets `expires:` 30 days ahead. An expired inbox note is no candidate for an append:
 it is named as a possible duplicate and only B or C is offered for it. A superseded note is no candidate either: the active note
 in its `superseded_by` is offered instead; an archived note offers only B or C. When the vault is a git work tree it commits
 the note alone with `vault_commit.py` (`git commit --only`), so files already staged stay staged and out of the
@@ -869,18 +859,19 @@ edit raises it). For an inbox note with `refs` it names those files first: your
 yes also confirms the claims against them. Above 20 notes it
 shows pages of 20 grouped by proposed folder, each line with `recommend: promote | merge into <note> |
 reject` and a reason, and takes range answers (`1-12 promote, 13 reject`) for the page shown.
-A note's line shows `origin: external`. A merge needs a surviving note that is not superseded, archived or an
-expired inbox note (for a superseded one it offers the active note in `superseded_by`), and it does not fold an
+A note's line shows `origin: external`. No superseded or archived note survives a merge or is folded into one; the
+surviving note is also no expired inbox note (for a superseded survivor it offers the active note in `superseded_by`), and it does not fold an
 `origin: external` note into a note without that key: you promote or reject it instead. Promoting a superseded
 note only moves it.
 
 ### brain-garden
 
 [Source](../../plugin/skills/brain-garden/SKILL.md). `garden.py` beside the skill makes one pass over every note
-(hidden folders, `templates/` and git-ignored files skipped): missing or invalid
+(hidden folders, `templates/` and git-ignored files skipped; an unreadable note is named and the run goes on): missing or invalid
 frontmatter (including `created:`, `updated:` and the shape of `expires:`, `refs:` and `verified:`; a date that is not a real calendar date, such
 as 2026-13-45, is invalid), inbox notes older than 7 days, expired inbox notes (an invalid `expires:` counts as absent,
-so the note expires 30 days after `created`), active notes not updated in 180 days, status/folder
+so the note expires 30 days after `created`), active notes not updated in 180 days, active notes updated after
+their `verified` date (`changed since verified`, with their `refs` to re-check; confirming one sets `verified` to today), status/folder
 mismatches, broken links and links to archived notes, superseded notes whose `superseded_by` is
 missing, dangling or looping (also for one left in `_inbox/`), compiled notes with a source updated after their `compiled:` date (without one, after
 their `updated`), compiled notes with an archived source, `(waiting for review)` hub markers whose
@@ -897,13 +888,13 @@ compiled note without `compiled:`, it records the old date there. When an applie
 regex and a case-insensitive same-name check first, never overwriting a file, so a same-name note already in
 `_archive/` stops the move) and scans merged text for secrets before writing it; it commits the paths it changed through
 `vault_commit.py`, and skips the commit when no path changed. It shows `origin: external` on a duplicate's line,
-checks a merge as brain-review does, and fixes a superseded note left in `_inbox/` by moving it to its topic
+checks a merge as brain-review does (for an `origin: external` duplicate it offers to make that note the survivor, archive it or keep both), and fixes a superseded note left in `_inbox/` by moving it to its topic
 folder with `status` and `superseded_by` unchanged.
 
 ### brain-compile
 
 [Source](../../plugin/skills/brain-compile/SKILL.md). Takes 2–8 active notes on a topic (an approved
-`status: active` note in `_inbox/` counts; no `status: inbox`, archived, compiled or `origin: external` notes). When a compiled note for the
+`status: active` note in `_inbox/` counts; no `status: inbox`, archived, compiled or `origin: external` notes; `status` and `origin` are read from the frontmatter only). When a compiled note for the
 topic already exists (in `_inbox/` or filed; a superseded, archived or rejected one does not count, and its `superseded_by` is followed), it shows the diff against it and asks A refresh it in place
 (recommended), B write a new `-2` note, C stop, so garden's out-of-date line clears with no new file. The note
 records the day its sources were read in `compiled:`; when only that date is behind, A writes the date alone, except in
@@ -936,7 +927,7 @@ format, written `status: active` with `verified:` today once the user's number a
 `preference` (a line for the user-level `CLAUDE.md`), `project-rule` (a line for the repository's
 instruction file), `covered` or `skip` (with the reason). An expired inbox note and a `superseded` or `archived` note
 neither cover a file nor receive an addition; a superseded one leads to its active `superseded_by` note.
-An addition to a compiled note without `compiled:` first records its old `updated` date there, and passes the secret scan first.
+An addition to a compiled note without `compiled:` first records its old `updated` date there, one to a `status: inbox` note sets `expires:` 30 days ahead, and each passes the secret scan first.
 Text from outside the session owner becomes a `new` note with `origin: external`, never an `add` to a note without that key.
 A file that contradicts a note shows both
 claims; the newer, better-evidenced one is proposed, otherwise the note stays. Secrets, account IDs,

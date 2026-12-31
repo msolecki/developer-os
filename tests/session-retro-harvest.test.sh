@@ -131,6 +131,20 @@ found = []
 harvest.scan(sys.argv[2], None, harvest.repository(sys.argv[3]), set(), found, [])
 print(n[0], len(found))' "$R/plugin/skills/session-retro" "$T/scope/p/s.jsonl" "$T/repo")
 expect "scope: out-of-scope lines are not parsed, in-scope ones are" "2 2" "$loads"
+# PERF-09: most Bash calls name neither word, and reading a command as the shell does is the costly part of a wide scan.
+mkdir -p "$T/words/p"
+{ for c in 'ls -la' 'npm test' 'git commit -m x' 'gh pr merge 1'; do
+    printf '{"type":"assistant","timestamp":"%sT10:00:00.000Z","cwd":"/work/demo","message":{"content":[{"type":"tool_use","id":"c","name":"Bash","input":{"command":"%s"}}]}}\n' "$today" "$c"
+  done
+} > "$T/words/p/s.jsonl"
+parsed=$(python3 -I -B -c 'import sys
+sys.path.insert(0, sys.argv[1])
+import harvest
+seen = []
+harvest.finishes = seen.append
+harvest.scan(sys.argv[2], None, None, set(), [], {})
+print(", ".join(seen))' "$R/plugin/skills/session-retro" "$T/words/p/s.jsonl")
+expect "only a command that names commit or merge is read as one" "git commit -m x, gh pr merge 1" "$parsed"
 # A file that shows only another repository at its start is not read to its end; one that changes in early still counts.
 mkdir -p "$T/late/p"
 { i=0
@@ -201,6 +215,15 @@ expect "redaction: a repeated error" \
   "$(printf 'repeated-error\t%s\t2\tdemo\t-\tBash: cannot reach postgres[REDACTED] key [REDACTED]' "$today")" "$(printf '%s\n' "$out" | grep '^repeated-error')"
 expect "redaction: an opener" \
   "$(printf 'clean-finish\t%s\t1\tdemo\t-\tdeploy with [REDACTED] please' "$today")" "$(printf '%s\n' "$out" | grep '^clean-finish')"
+# SEC-33: a PuTTY key file goes whole, up to its Private-MAC line, or to the end of a paste cut before that line.
+ppk=$(python3 -I -B -c 'import sys
+sys.path.insert(0, sys.argv[1])
+import harvest
+key = "PuTTY-User-Key-File-3: ssh-ed25519\nEncryption: none\nComment: c\nPublic-Lines: 1\nFAKEpublic\nPrivate-Lines: 1\nFAKEprivate\n"
+print(" ".join(harvest.redact("before\n" + key + "Private-MAC: 00ff\nafter").split()))
+print(" ".join(harvest.redact("before\n" + key).split()))' "$R/plugin/skills/session-retro")
+expect "redaction: a PuTTY key file leaves no line, the text around it stays" \
+  "$(printf 'before [REDACTED] after\nbefore [REDACTED]')" "$ppk"
 mkdir -p "$T/bare/skills/session-retro"
 cp "$H" "$T/bare/skills/session-retro/harvest.py"
 out=$(python3 -I "$T/bare/skills/session-retro/harvest.py" --since 14d --root "$T/secret" --cwd /work/demo)

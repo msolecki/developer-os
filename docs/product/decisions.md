@@ -59,7 +59,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   standard library only.
 - **Amended 2026-12-05:** more stdlib scripts beside a skill, each checked by the Imports stage:
   `brain-garden/garden.py` (the vault health checks, formerly inline awk), `brain-search/expired.py` (the
-  expired-inbox filter brain-search and brain-review share), `skill-usage/usage.py` (transcript skill-call
+  expired-inbox filter brain-search and brain-review share), `brain-search/note_keys.py` (added 2026-12-30: the
+  frontmatter `status` and `origin` filter of brain-search and brain-compile), `skill-usage/usage.py` (transcript skill-call
   counts, formerly an rg pipeline), `session-retro/state.py` (the git state check), and
   `brain-capture/vault_commit.py` and `secret_scan.py` (D4's vault commits and the secret scan that reads
   the guard's `SECRET` pattern). None opens a connection; `garden.py` and `state.py` run read-only git commands and
@@ -76,6 +77,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-30:** one more stdlib script beside a skill, `implement-backlog/own_file.py`, which tells whether a
   state, report or approval file is the user's own or came with the repository (SEC-29); pr-cycle and audit-to-backlog run
   it too. It uses the hooks' `_devos.py`, runs read-only git commands and opens no connection.
+- **Amended 2026-12-31:** `parallel-lanes/lanes.py` also imports the hooks' `_devos.py`, for the same test: it refuses a
+  run directory that may have come with the repository (LANES-27). The Imports stage allows it by name.
 
 ## D3. The vault is read and written with the agent's own file tools
 
@@ -539,6 +542,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   (offline, free) against the newest earlier release with a summary, and a non-zero exit, a fall or a pair that cannot
   be compared, needs a line `override: <reason>` in `eval-history/<version>.override`: 0.6.0 was released over three
   fallen cases with nothing in the repository saying so. The summary itself must name its version and hold a case.
+- **Amended 2026-12-31:** the override accepts exit 1 only, and only for the runs its `runs:` line names: it excused
+  any later failure, an unreadable baseline included, so scores of 0 in the baseline still passed. A comparison that
+  cannot run is not overridable.
 
 ## D14. `development` is the default and install branch (superseded by D20)
 
@@ -812,6 +818,7 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Amended 2026-12-10:** the stack listing of other projects' notes no longer skips `_inbox/`: an active note there is an
   approved capture (D4) and counts like a filed one, so a lesson the user approved reaches other projects of its stack
   without waiting for brain-review. A `status: inbox` note and an `origin: external` note stay out (BRAIN-02).
+- **Amended 2026-12-31:** the stack listing needs a listed note of the slug itself (D30, amended 2026-12-31).
 
 ## D25. Every agent has a turn cap
 
@@ -855,6 +862,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   counts.
 - **Amended 2026-12-30:** PowerShell and Monitor calls with a command are keyed on the command, as Bash is, and a
   subagent, which has no user to ask, is told to stop and report back in its final answer (HOOKS-22).
+- **Amended 2026-12-31:** the key also holds the input's `cwd`: one command that fails once in each of three
+  directories is three calls (HOOKS-27).
 
 ## D27. No skill `paths:`, hook `if:` or `PreCompact` hook yet
 
@@ -1051,6 +1060,9 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   plugin eval") turned the run red; it passes now. Claude followed by another word ("for", "on", "via") passes too.
 - **Amended 2026-12-30 (CHECK-18):** the Docs standard stage fails when it reads no name from a project template. A
   template rewritten past the stage's patterns gave it nothing to compare, and it passed.
+- **Amended 2026-12-31 (PERF-09):** each `hooks` leg runs `tests/guard.test.sh` as shards side by side, one per CPU and
+  at most six, and starts the slowest tests first, as `scripts/check.sh` does: the slowest leg sets a pull request's wait.
+  The gain was estimated at 1 to 4 minutes and is not yet measured on a runner.
 
 ## D30. The project's vault notes load at session start
 
@@ -1148,6 +1160,14 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   name, so opening a session there ran a program of the repository's choice. Checking the config for such a filter was
   tried first and rejected: two review rounds found a filter it missed, one of them the user's own (git-lfs runs the
   extensions a repository's config names). The cost: a change that is not staged ranks no note at session start.
+- **Amended 2026-12-31 (HOOKS-25):** at an edit, a note without a `refs:` match is named only when it carries two of
+  the path's words, or one word that both the edited file's name and the note's file name carry, and its line says
+  `may cover`. One shared tag or word named a note for most files of this repository (323 of 378).
+- **Amended 2026-12-31 (HOOKS-28):** `brain-index.py` prints nothing for a slug with no listed note of its own, so
+  no other project's note is shown either: a cloned repository with an invented slug and a `package.json` got up to 3
+  paths and summaries of other projects. What stays: a repository that names the slug of one of your projects gets
+  that project's notes and up to 3 same-stack notes of your other projects; `DEVELOPER_OS_BRAIN_INDEX=off` is the
+  escape. Cost: a new project gets no cross-project note until it has one of its own.
 
 ## D31. A skill merges a PR only on a merge chosen up front
 
@@ -1520,7 +1540,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Decision:** pull requests target `development`. `main` changes only by a release: a pull request from
   `development` to `main`, merged with a merge commit, never squash or rebase. `main` stays the GitHub default branch,
   so `/plugin marketplace add` reads the released `marketplace.json` while `development` already pins the next tag.
-  Both branch rulesets allow merge commits; feature pull requests into `development` are still squashed. A fix that
+  Both branch rulesets allow merge commits, and feature pull requests into `development` are merged with one too
+  (amended 2026-12-20, below). A fix that
   must land on `main` first goes back to `development` at once through a pull request merged with a merge commit.
   CI runs on pushes to both branches, and Dependabot targets `development`. D39's tag-pinned install stays.
 - **Why:** under D39 pull requests still landed on `development` (#192–#196) and never reached `main`, and the
@@ -1531,8 +1552,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Alternatives:** keep D39's single branch (rejected by the user: `main` holds only released versions); make `development` the GitHub default branch (rejected: a fresh install would read a
   `marketplace.json` that pins a tag not yet pushed).
 - **Amended 2026-12-20:** feature pull requests into `development` are merged with a merge commit too, not squashed
-  (user decision): #229 and #232 to #236 were, and it is merge-when-green's default. The decision's "still squashed" no
-  longer holds; a release into `main` stays a merge commit, never squash or rebase.
+  (user decision): #229 and #232 to #236 were, and it is merge-when-green's default. The decision first said they were
+  squashed; a release into `main` stays a merge commit, never squash or rebase.
 - **Amended 2026-12-30 (DOCS-15):** the Why above said a release merged with a merge commit keeps `main` an ancestor of
   the next release's head. It does not: the release's merge commit exists on `main` only, so from the first release on
   `main` holds commits `development` does not. What the merge commit keeps is a shared history, with the previous
@@ -1555,6 +1576,21 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   blockers (rejected: GitHub Pages has none, and a visitor who blocks statistics has answered).
 - **Costs:** no countries and no bot detection (PostHog drops the IP address first), no retention across days, and
   visitors with a blocker are missing, so the numbers show direction and ratios, not totals.
+
+## D44. The skill-usage skill is removed; `/skill-doctor` reports cost and use
+
+- **Date:** 2026-12-30
+- **Decision:** the skill-usage skill is removed. Users see each skill's context cost and use with Claude Code's
+  built-in `/skill-doctor` (2.1.252 or later). `usage.py` moves to `scripts/`, with its test, and
+  `scripts/usage-report.py --vault` prints the vault read-through, for the maintainer's decisions only. It replaces
+  what D10 and D30 and the Rules history say about running skill-usage.
+- **Why:** `/skill-doctor` covers what a user asked skill-usage for. What is left, the vault read-through and the guard
+  asks, is analysis for the plugin's maintainer. The two reports were not compared on the same history (user decision).
+- **Alternatives:** keeping the skill beside `/skill-doctor` for its keep, merge and remove verdicts (rejected: a
+  second report to maintain); deleting `usage.py` too (rejected: BRAIN-12 measures the vault with it, and its listing
+  column feeds D10).
+- **Costs:** no keep, merge or remove verdict per skill and no health check of skill files; on a Claude Code older than
+  2.1.252 there is no replacement.
 
 ## Rules history
 
@@ -1675,3 +1711,9 @@ here before reversing a rule.
 | 2026-12-30 | deploy-checklist names the release commit; local checks count only on a clean checkout of it, CI only for the same SHA, and the verdict holds for that commit only | `deploy-checklist` | A `GO` could rest on a dirty tree or on a CI run of another commit than the one shipped |
 | 2026-12-30 | project-init adds `No probes for: <framework>` for a web framework without a references file; its template items move to `references/template-items.md` | `project-init` | Only Next.js has framework probes, so an audit of a Django or Express project read as clean; the drafting rules are needed only when a template item is proposed |
 | 2026-12-30 | A docstring or JSDoc block counts as a comment, written only when a linter, a documentation generator or the project's own public API asks for it; the `paths:` globs add `.mjs`, `.cjs`, `.mts` and `.cts` | `comments-conventions` | The rule did not say whether public API documentation falls under "no comment by default" |
+| 2026-12-30 | skill-usage is removed, its `## Never` rules with it; `/skill-doctor` replaces it and `scripts/usage-report.py --vault` prints the vault read-through (D44) | `skill-usage`, `scripts/usage.py`, `scripts/usage-report.py` | Claude Code reports each skill's context cost and use; the rest is analysis for the plugin's maintainer |
+| 2026-12-31 | fix-pr posts a thread reply only after a successful push, and after "push only" or with nothing to push only on a further yes | `fix-pr` | A public reply could say "fixed" for a commit the pull request does not have (FLOW-77) |
+| 2026-12-31 | implement-backlog takes ready P0 and P1 items that no session line names before the next session, and an item's `Merged finding` lines are part of it | `implement-backlog` | A new P0 waited behind every P3 session, and an item closed with its second finding unfixed (FLOW-75, FLOW-76) |
+| 2026-12-31 | parallel-lanes and open-pr decide whether the repository is trusted before any of its code runs; when it is not, the questions name each command and the review only reads | `parallel-lanes`, `open-pr` | SEC-27 closed this gap for implement-backlog only (SEC-34) |
+| 2026-12-31 | A note that is superseded or archived neither survives a merge nor is folded into another note | `brain-review`, `brain-garden` | A merge could bring a replaced claim back into a current note (BRAIN-35) |
+| 2026-12-31 | An approved addition to an inbox note renews its `expires` | `brain-capture`, `brain-import-memory` | A note just added to could expire within days of the addition (BRAIN-34) |

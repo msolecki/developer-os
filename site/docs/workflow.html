@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/workflow.md@16fe64266114">
+<meta name="dos-source" content="docs/workflow.md@a7c04bc71d7c">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -198,6 +198,8 @@ tags: []
 summary: "&lt;one sentence&gt;"
 sources: []  # optional, compiled notes only
 verified: YYYY-MM-DD  # optional, the day the text was last confirmed, against its refs files when it has any
+refs: [&quot;&lt;project slug&gt;:&lt;repo-relative path&gt;&quot;]  # optional, the repository files the claims rest on
+expires: YYYY-MM-DD  # optional, inbox notes only: the last day an unreviewed note is answered from
 compiled: YYYY-MM-DD  # compiled notes only
 ---</code></pre>
     <p><code>summary</code> is always double-quoted, so a colon in the sentence does not break the YAML. The note
@@ -282,7 +284,9 @@ not updated in 180 days), <code>_inbox/</code> notes older than 7 days, notes wh
 disagree, broken links, duplicates, rules restated across several notes, notes without a summary,
 and superseded notes whose <code>superseded_by</code> is missing, points nowhere or loops. It proposes changes
 and applies them only after you approve. A stale note gets re-read, with the files its <code>refs</code> name, and then updated, archived, or confirmed by
-setting <code>verified</code> (and <code>updated</code>) to today. A metadata-only fix leaves <code>updated</code> as it is in a note that has
+setting <code>verified</code> (and <code>updated</code>) to today. It also lists an active note updated after the day it was verified,
+for example by an approved addition, which session starts mark <code>[changed since verified]</code>; confirming it sets
+<code>verified</code> to today, with <code>refs</code> only once you confirm its claims against those files. A metadata-only fix leaves <code>updated</code> as it is in a note that has
 <code>verified</code>, so the session list does not mark it changed since verified. Before either raises <code>updated</code> on a note
 tagged <code>compiled</code> without a <code>compiled:</code> date, the old date goes there, so a newer source is still reported.</p>
     <p>Links resolve by note name, case-insensitively. A link to an archived note (in <code>_archive/</code> or with
@@ -477,7 +481,7 @@ manager, entry X"), never to its value.</li>
           <tr><td>core rules (<code>cat</code>)</td><td><code>plugin/rules/core.md</code></td><td>-</td><td>-</td><td>Disable the plugin</td></tr>
           <tr><td>parallel-rules</td><td><code>git worktree list</code>, <code>plugin/rules/parallel.md</code></td><td>-</td><td>-</td><td><code>DEVELOPER_OS_PARALLEL_RULES=off</code></td></tr>
           <tr><td>state-card</td><td>git state, the newest plan, <code>docs/plans/.devos-state.md</code></td><td>A compaction counter per session</td><td>7 days</td><td>Disable the plugin</td></tr>
-          <tr><td>notices</td><td><code>plugin.json</code>, the vault path from user-level config, the first 2 KB of <code>_inbox/</code> notes, the end of <code>_reports/garden-log.md</code></td><td>Version and date markers</td><td>Until uninstall</td><td><code>DEVELOPER_OS_NOTICES=off</code></td></tr>
+          <tr><td>notices</td><td><code>plugin.json</code>, the vault path from user-level config, the first 64 KB of <code>_inbox/</code> notes, the end of <code>_reports/garden-log.md</code></td><td>Version and date markers</td><td>Until uninstall</td><td><code>DEVELOPER_OS_NOTICES=off</code></td></tr>
           <tr><td>brain-index</td><td><code>_Context.md</code> at the git root (or the main checkout's), the vault path from user-level config, the first 4 KB of each vault note</td><td>-</td><td>-</td><td><code>DEVELOPER_OS_BRAIN_INDEX=off</code></td></tr>
           <tr><td>subagent-rules</td><td>The subagent's <code>agent_type</code>, its agent file's <code>tools:</code> line, <code>plugin/rules/delegate.md</code></td><td>-</td><td>-</td><td><code>DEVELOPER_OS_DELEGATE_RULES=off</code></td></tr>
           <tr><td>guard</td><td>The tool call, a project's <code>.claude/developer-os-guard.json</code>, the user-level quiet file, <code>git worktree list</code>, <code>git check-ignore</code>, <code>git ls-files</code> (a regenerable directory's tracked files), <code>git config</code> and <code>git for-each-ref</code> (where a push without a refspec goes), the vault path</td><td>An ask log: time, reason, rule, tool and a hashed session id, never the command; a crash log: time, hook, exception class and line</td><td>At most 2 MiB and 128 KiB, until uninstall</td><td><code>DEVELOPER_OS_GUARD_LOG=off</code> stops both logs only</td></tr>
@@ -532,9 +536,7 @@ browser's local storage. With any of them the page loads nothing from PostHog.</
 <tr><td><code>/batch</code></td><td>Splits a change into units, one background subagent per unit in its own worktree, each opening a PR</td><td>parallel-lanes</td><td>You want a <code>Check</code> each lane must pass before it is merged, one local integration branch instead of a PR per unit, and a budget you name per lane</td></tr>
 <tr><td>Background sessions (<code>claude --bg</code>, <code>claude agents</code>)</td><td>Sessions that keep running without a terminal, each in its own worktree before it edits files</td><td>parallel-lanes</td><td>You want the same: the per-lane <code>Check</code>, the local integration and the per-lane budget</td></tr>
 <tr><td><code>/recap</code></td><td>One-line summary of the session</td><td>session-retro</td><td>You want git state, cleanup, the status block, and lessons routed to the vault or the instructions</td></tr>
-<tr><td><code>/insights</code></td><td>HTML report on recent sessions</td><td>skill-usage</td><td>You want call counts for your own skills and keep/merge/remove suggestions</td></tr>
 <tr><td><code>/goal</code></td><td>Keeps working across turns until a condition holds</td><td>implement-backlog</td><td>The work is a backlog of evidence-backed items with per-item checks, worktrees and review</td></tr>
-<tr><td><code>/skill-doctor</code></td><td>Context cost and usage of every skill</td><td>skill-usage</td><td>You want a keep/merge/remove verdict per skill; use <code>/skill-doctor</code> for the context cost</td></tr>
 <tr><td><code>/init</code></td><td>Writes a <code>CLAUDE.md</code> from the codebase</td><td>project-init</td><td>You want the repository checked against the baseline, the docs standard, its instructions and the conventions, with one approval for every change</td></tr>
 <tr><td><code>/doctor</code>, <code>/doctor prompt-audit</code></td><td><code>/doctor</code> checks the installation and settings; <code>prompt-audit</code> looks for outdated or conflicting text in <code>CLAUDE.md</code>, <code>AGENTS.md</code>, rules and skills and proposes edits</td><td>instruction-review</td><td>You want an evidence-backed diff or a line-by-line prune of a project's instruction file</td></tr>
 </tbody>
@@ -544,8 +546,8 @@ browser's local storage. With any of them the page loads nothing from PostHog.</
 <code>/code-review</code> itself, and you can still type it.</p>
     <p>Recheck this table, and the README's, at every Claude Code version bump.</p>
     <nav class="doc-foot" aria-label="Pagination">
-      <a href="../docs/readme.html">README</a>
-      <a href="../docs/product/overview.html">Product overview</a>
+      <a href="../docs/getting-started.html">Your first 30 minutes</a>
+      <a href="../workflow.html">Workflow at a glance</a>
     </nav>
   </main>
 

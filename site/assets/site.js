@@ -278,6 +278,8 @@
     });
   }
 
+  document.querySelectorAll('[data-needs-script]').forEach(function (el) { el.hidden = false; });
+
   var filter = document.getElementById('skill-filter');
   if (filter) {
     // The count goes to a role="status" element, so a screen reader hears how many skills the filter left.

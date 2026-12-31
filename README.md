@@ -32,7 +32,7 @@ unless your request already asked for it.
 
 **Always-on cost.** A session loads at most 29,008 characters (about 7,252 tokens) of rules, notices, an output style and the listing of
 skills and agents (names, descriptions, agent tool lists); `bash scripts/check.sh` prints the figure. The hooks start one Python process before each shell, file-edit
-or WebFetch call, a second one after each file edit, a third after a failed call, one before each Agent or Workflow dispatch (a Task call too), one when a subagent starts, one at the end of each turn, and up to four at a session start or compaction.
+or WebFetch call, a second one after each file edit, a third after a failed call, one before each Agent or Workflow dispatch, one when a subagent starts, one at the end of each turn, and up to four at a session start or compaction.
 
 The plugin is Markdown (skills, agents, output styles and rules) plus ten small Python 3 hook
 scripts (standard library only), with no server and no database. The hooks need `python3`, and `git` for the
@@ -82,8 +82,9 @@ first search and a first capture.
 - ripgrep (`rg`): the brain skills, project-baseline, project-init, docs-sync, bug-triage and fix-pr search with it.
 - `jq`: brain-setup and brain-import-memory edit `settings.json` with it (brain-setup also merges `types.json`);
   without it, they show the key to add by hand. session-retro's feedback step reads `plugin.json` with it.
-- GitHub CLI (`gh`), logged in with `gh auth login`: for fix-pr, pr-cycle, merge-when-green and the open-PR
-  check in session-retro; merge-when-green needs gh 2.50 or later (`gh pr checks --json`).
+- GitHub CLI (`gh`), logged in with `gh auth login`: for open-pr, fix-pr, pr-cycle, merge-when-green and the open-PR
+  check in session-retro; without it open-pr stops after the push and gives the compare URL. merge-when-green needs
+  gh 2.50 or later (`gh pr checks --json`).
 - git 2.38 or later: the conflict preview uses `git merge-tree --write-tree`.
 - The `claude` command on `PATH`, 2.1.353 or later (the release CI tests the plugin on): parallel-lanes starts
   each lane with it.
@@ -125,7 +126,10 @@ Stack preferences with your own defaults there too.
 
 The guard matches command text, so it decides only what needs your confirmation; quoting, aliases or a
 script can get past it. It is not a security boundary: for that, use Claude Code's permission rules and
-its sandbox (`/sandbox`). Inside the seven read-only agents a Bash call also asks before it writes, posts to
+its sandbox (`/sandbox`). One known gap: Claude Code runs the commit and push of its built-in `/ship` itself, and
+`PreToolUse` hooks [do not run for them](https://code.claude.com/docs/en/ship-command#permission-rules-and-hooks-that-apply-to-ship-and-steward),
+so the guard never sees them; a deny rule such as `Bash(git push *)` makes `/ship` leave that step to you.
+Inside the seven read-only agents a Bash call also asks before it writes, posts to
 GitHub or sends data out (gh comments, reviews and gists, `gh api` writes or GraphQL mutations, curl bodies or
 uploads, nc, scp, rsync, ssh); docs-writer, implementer and qa-expert ask before they post or send the same way,
 before a git write (implementer may `git add` explicit paths and `git commit` without `-a`), `gh pr checkout` or a
@@ -170,11 +174,10 @@ yourself from the installed plugin (`-n` skips files the project already has, so
 cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/
 ```
 
-Then run the docs-sync skill: it reports what the copy left unfilled (placeholders, the `EXAMPLE-01` backlog
-item) as residue. Without the copy, docs-sync proposes the missing files one by one.
-
-They include a `docs/` skeleton; run the docs-sync skill to fill and check it. The
-full setup, with Obsidian settings and a first test, is in [docs/workflow.md](docs/workflow.md#setup-in-5-minutes).
+The copy includes a `docs/` skeleton. Then run the docs-sync skill to fill and check it: it reports what the copy
+left unfilled (placeholders, the `EXAMPLE-01` backlog item) as residue. Without the copy, docs-sync proposes the
+missing files one by one. The full setup, with Obsidian settings and a first test, is in
+[docs/workflow.md](docs/workflow.md#setup-in-5-minutes).
 
 ## Versus the built-in commands
 
@@ -204,17 +207,15 @@ in [when to use which](docs/workflow.md#built-in-commands-with-similar-names).
   client-reply, docs-sync, project-baseline, project-init (adopt developer-os in a repository in one
   pass), parallel-lanes (independent tasks as headless lanes, one worktree each, integrated locally).
 - **Session skills:** session-retro (end-of-session wrap-up: state check, cleanup proposals,
-  Done / Not done / Needs you, plan update or close, approval-gated capture) and skill-usage
-  (read-only report of how often your personal and project skills fired locally, with
-  keep/merge/rewrite-description/remove suggestions and a health check; plugin skills on request), and setup-check (read-only report of what the
-  machine lacks; the checks are listed under [Requirements](#requirements)).
+  Done / Not done / Needs you, plan update or close, approval-gated capture) and setup-check (read-only report of what
+  the machine lacks; the checks are listed under [Requirements](#requirements)).
 - **Conventions skills:** comments-conventions,
   error-handling-conventions, defensive-coding-conventions, monitoring-conventions,
   testing-conventions, typescript-conventions, web-framework-conventions. Conventions skills are stack-specific:
   TS/Next.js; other stacks on demand. They load when their description matches the work; `paths:` globs name the
   files they apply to.
 - **Built-in overlaps:** `/code-review`, `/security-review`, `/ship`, `/autofix-pr`, `/steward`, `/simplify`,
-  `/batch`, background sessions, `/recap`, `/insights`, `/goal`, `/skill-doctor`, `/doctor` and `/init`, and
+  `/batch`, background sessions, `/recap`, `/goal`, `/doctor` and `/init`, and
   `/commit-push-pr` from the separate commit-commands plugin, cover similar ground; [when to use which](docs/workflow.md#built-in-commands-with-similar-names).
 - **Agents:** architecture-reviewer, code-reviewer, database-reviewer, dependency-upgrader, docs-writer,
   frontend-reviewer, implementer, infra-reviewer, performance-engineer, qa-expert, research-analyst, scout,

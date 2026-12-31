@@ -20,7 +20,9 @@ STATE_FILE = os.path.join("docs", "plans", ".devos-state.md")
 
 def git(repo, *args):
     try:
-        p = subprocess.run(["git", "-C", repo, "-c", "core.quotepath=off", *args],
+        # The repository's config must not start a signature program or a file-system monitor.
+        p = subprocess.run(["git", "-C", repo, "-c", "core.quotepath=off", "-c", "log.showSignature=false",
+                            "-c", "core.fsmonitor=false", *args],
                            capture_output=True, encoding="utf-8", errors="replace", timeout=10)
     except (OSError, subprocess.SubprocessError) as e:
         return 1, str(e)

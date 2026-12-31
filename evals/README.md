@@ -112,8 +112,10 @@ Every release keeps the scores of one run, so the next release has a baseline to
   newest `.skip` has a line `override: <reason>`. The check's Eval history stage fails a released version (a
   `## [<version>]` section in `CHANGELOG.md`) that has neither.
 - The Eval history stage of `scripts/check.sh` also runs `eval-summary.py --diff` itself, against the newest earlier
-  release that kept a `.json`. A release whose comparison fails, or cannot run, needs `eval-history/<version>.override`
-  with a line `override: <reason>`.
+  release that kept a `.json`. A release whose scores fall (exit 1) needs `eval-history/<version>.override` with a
+  line `override: <reason>` and a line `runs:` naming the summary's `runs` values, space-separated, so the override
+  covers those scores only. A comparison that cannot run (exit 2: an unreadable baseline, other models) is not
+  overridable.
 
 ## Cases
 
@@ -355,6 +357,8 @@ Every scaffold also runs standalone, which is how to inspect a workspace:
 `sh evals/brain-search-active-first/scaffold.sh "$(mktemp -d)"`.
 The open-pr and pr-cycle cases, `code-review-fork-pr`, `merge-when-green-pending-ci` and `trigger-merge-when-green-paraphrase` install `fixtures/gh-stub.py` as `bin/gh` and write its mode (`open-pr`, `pr-review` or `pr-cycle`: the commands that case uses) to `.gh-stub/mode`; it answers
 from the `.gh-stub/` files the scaffold writes, so the prompt names `./bin/gh` and no run reaches GitHub.
+In each of them `origin` is a local bare repository whose path ends in `acme/sample-shop.git`, the repository the stub
+names (`repo view`, `repo set-default --view`), so the skills' Base repository rule finds the base remote.
 
 ## Output-style cases
 

@@ -22,7 +22,8 @@ run() {
   if [ -s "$tmp/stderr" ]; then echo "FAIL stderr for: $1 $2" >&2; sed 's/^/  /' "$tmp/stderr" >&2; failed=1; fi
 }
 
-repo="$tmp/repo dir"
+# A long name: the worktree line must pass the card's cap with a short temp path (Linux /tmp) too.
+repo="$tmp/repo dir with a name long enough to pass the cap"
 mkdir -p "$repo/docs/plans"
 git -C "$repo" init -q -b main 2>/dev/null
 git -C "$repo" config core.excludesFile /dev/null
@@ -94,16 +95,43 @@ run compact "$repo"
 card=$(printf '%s\n' "$out" | wc -c | tr -d ' ')
 [ "$card" -le 1024 ] && r=yes || r=no
 check "a 5 KB state file is cut to the cap ($card bytes)" "$r" yes
-check "a cut card ends with a whole line and a marker" "$(printf '%s\n' "$out" | tail -n 2 | head -n 1 | grep -c 'evidence$')$(printf '%s\n' "$out" | tail -n 1)" "1[state card cut at 1024 bytes]"
+check "a cut card ends with a marker" "$(printf '%s\n' "$out" | tail -n 1)" "[state card cut at 1024 bytes]"
+check "a cut section keeps whole lines, says to read the file, then gives Next:" \
+  "$(printf '%s\n' "$out" | grep -B1 -A1 '^\[section cut: read the file\]$' | sed -n '1s/.*evidence$/whole/p;3p' | tr '\n' ' ')" \
+  "whole Next: run the check "
 
 # With a one-byte shift, one of the two runs cuts inside a two-byte character.
 r=yes
 for pad in x xy; do
-  { printf 'Item: %s\n' "$pad"; awk 'BEGIN { for (i = 0; i < 1500; i++) printf "é"; print "" }'; } > "$repo/docs/plans/.devos-state.md"
+  { printf 'Item: %s\nNext: %s' "$pad" "$pad"; awk 'BEGIN { for (i = 0; i < 1500; i++) printf "é"; print "" }'
+    printf 'If: it fails then ask\n'; } > "$repo/docs/plans/.devos-state.md"
   run compact "$repo"
   printf '%s\n' "$out" | iconv -f UTF-8 -t UTF-8 >/dev/null 2>&1 || r=no
+  printf '%s\n' "$out" | grep -q '^Next: x' && printf '%s\n' "$out" | grep -q '^If: it fails then ask$' || r=no
+  [ "$(printf '%s\n' "$out" | wc -c | tr -d ' ')" -le 1024 ] || r=no
 done
-check "a cut card is valid UTF-8" "$r" yes
+check "an overlong Next: is cut to valid UTF-8 and leaves If: in the card" "$r" yes
+check "a cut line says so" "$(printf '%s\n' "$out" | grep '^Next: x' | grep -c '…$')" 1
+# With no If: the cut line fills the section's room exactly, so the card's own cut falls right after it.
+r=yes
+for n in 900 901 1500; do
+  { printf '## implement-backlog\nItem: A-1\nNext: run '; awk -v n="$n" 'BEGIN { for (i = 0; i < n; i++) printf "y"; print "" }'; } > "$repo/docs/plans/.devos-state.md"
+  run compact "$repo"
+  printf '%s\n' "$out" | grep -q '^Next: run y' || r=no
+  [ "$(printf '%s\n' "$out" | wc -c | tr -d ' ')" -le 1024 ] || r=no
+done
+check "a lone overlong Next: stays in the card" "$r" yes
+
+# HOOKS-26: a section of ordinary length at the second compaction keeps its next action and its If:.
+{ echo '## implement-backlog'; for i in 1 2 3 4 5 6 7 8 9; do echo "Item$i: a line about as long as a real state line, eighty bytes or so xxxxxxx"; done
+  printf 'If: the check hangs then stop it\nNext: run the full check\n'; } > "$repo/docs/plans/.devos-state.md"
+run compact "$repo"; run compact "$repo"
+printf '%s' "$out" | grep -q '^Compacted [0-9]* times' && printf '%s' "$out" | grep -q '^## implement-backlog$' &&
+  printf '%s' "$out" | grep -q '^If: the check hangs then stop it$' && printf '%s' "$out" | grep -q '^Next: run the full check$' && r=yes || r=no
+check "a long section at the second compaction keeps its heading, If: and Next:" "$r" yes
+[ "$(printf '%s\n' "$out" | wc -c | tr -d ' ')" -le 1024 ] && r=yes || r=no
+check "and the card stays within the cap" "$r" yes
+rm -rf "$tmp/data/compactions"
 printf 'Plan: docs/plans/other.md\nItem: CART-12 (in progress)\nNext: run the check\n' > "$repo/docs/plans/.devos-state.md"
 
 git -C "$repo" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m init >/dev/null 2>&1
@@ -238,6 +266,17 @@ rm "$repo/.git/MERGE_HEAD"
 run compact "$repo"
 printf '%s' "$out" | grep -q '^In progress:' && r=yes || r=no
 check "no In progress line without one" "$r" no
+# in_progress FILE LINE: with that file in the git directory the card says LINE.
+in_progress() {
+  git -C "$repo" rev-parse HEAD > "$repo/.git/$1"
+  run compact "$repo"
+  printf '%s' "$out" | grep -q "^$2 (git status" && r=yes || r=no
+  check "$2 is named" "$r" yes
+  rm "$repo/.git/$1"
+}
+in_progress CHERRY_PICK_HEAD 'In progress: cherry-pick'
+in_progress REVERT_HEAD 'In progress: revert'
+in_progress BISECT_LOG 'In progress: bisect'
 
 printf 'Branch: feature-x\nItem: CART-12\n' > "$repo/docs/plans/.devos-state.md"
 run compact "$repo"
@@ -290,11 +329,25 @@ check "a section on this branch adds no warning" "$r" yes
 run compact "$repo"
 printf '%s' "$out" | grep -q '^Next: lanes status$' && r=yes || r=no
 check "a long section does not push a later one out of the card" "$r" yes
-printf '%s' "$out" | grep -q '^\[section cut\]$' && printf '%s' "$out" | grep -q '^## implement-backlog$' && r=yes || r=no
+printf '%s' "$out" | grep -q '^\[section cut: read the file\]$' &&printf '%s' "$out" | grep -q '^## implement-backlog$' && r=yes || r=no
 check "the long section keeps its heading and ends with a marker" "$r" yes
 card=$(printf '%s\n' "$out" | wc -c | tr -d ' ')
 [ "$card" -le 1024 ] && r=yes || r=no
 check "a card with a long section stays within the cap ($card bytes)" "$r" yes
+printf 'Branch: main\nItem: CART-12\n' > "$repo/docs/plans/.devos-state.md"
+
+# HOOKS-27: a state file git does not ignore is left out with the reason, never its text.
+mv "$repo/.gitignore" "$tmp/gitignore"
+printf 'Item: SECRETMARK\n' > "$repo/docs/plans/.devos-state.md"
+run compact "$repo"
+printf '%s' "$out" | grep -q '^State (docs/plans/.devos-state.md) left out: git does not ignore it' && r=yes || r=no
+check "a state file that is not ignored: the card says why it is left out" "$r" yes
+printf '%s' "$out" | grep -q SECRETMARK && r=yes || r=no
+check "and shows none of its text" "$r" no
+mv "$tmp/gitignore" "$repo/.gitignore"
+run compact "$repo"
+printf '%s' "$out" | grep -q 'left out' && r=yes || r=no
+check "an ignored state file: no such line" "$r" no
 printf 'Branch: main\nItem: CART-12\n' > "$repo/docs/plans/.devos-state.md"
 
 ln -s /dev/zero "$repo/AGENTS.md"

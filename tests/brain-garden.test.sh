@@ -117,8 +117,8 @@ totals: notes 1, orphans 1 (100%), inbox 0" "$(garden "$W/vault")"
 fi
 
 # The fake token is assembled at run time, so no secret scanner flags this file.
-loop=$(grep -F 'secret_scan.py" < "$f"' "$R/plugin/skills/brain-garden/SKILL.md" | sed "s#V='/path/to/vault'#V='$T/scan'#")
-case $loop in *"V='$T/scan'; find "*) ;; *) echo "FAIL brain-garden: cannot extract the secret-scan loop from SKILL.md" >&2; failed=1;; esac
+loop=$(grep -F 'xargs -0 python3 -I' "$R/plugin/skills/brain-garden/SKILL.md" | sed "s#V='/path/to/vault'#V='$T/scan'#")
+case $loop in *"V='$T/scan'; find "*) ;; *) echo "FAIL brain-garden: cannot extract the secret-scan command from SKILL.md" >&2; failed=1;; esac
 mkdir -p "$T/scan/templates" "$T/run"
 odd="$T/scan/a|b&c.md"
 tok="gh""p_0123456789abcdefghijABCDEFGHIJ0123456789"
@@ -127,10 +127,10 @@ printf 'nothing here\n' > "$T/scan/clean.md"
 printf 'token %s\n' "$tok" > "$T/scan/it's.md"
 printf 'token %s\n' "$tok" > "$T/scan/\$(touch pwned).md"
 printf 'token %s\n' "$tok" > "$T/scan/templates/tpl.md"
-scan_out=$(cd "$T/run" && CLAUDE_PLUGIN_ROOT="$R/plugin" bash -c "$loop" 2>&1 | sort)
-expect "secret-scan loop: odd names are printed verbatim, clean and templates/ notes are not" "$(printf '%s\n' "$T/scan/\$(touch pwned).md: line 1: ghp_..." "$odd: line 1: ghp_..." "$T/scan/it's.md: line 1: ghp_..." | sort)" "$scan_out"
+scan_out=$(cd "$T/run" && CLAUDE_PLUGIN_ROOT="$R/plugin" bash -c "$loop" 2>&1 | sed 's/^exit=123$/exit=1/' | sort)   # GNU xargs says 123, macOS 1
+expect "secret-scan command: odd names are printed verbatim, clean and templates/ notes are not" "$(printf '%s\n' "$T/scan/\$(touch pwned).md: line 1: ghp_..." "$odd: line 1: ghp_..." "$T/scan/it's.md: line 1: ghp_..." "exit=1" | sort)" "$scan_out"
 pwned=no; for p in "$T/run/pwned" "$T/scan/pwned" "$R/pwned"; do [ -e "$p" ] && pwned=yes; done
-expect "secret-scan loop: a note named \$(touch pwned) runs nothing" "no" "$pwned"
+expect "secret-scan command: a note named \$(touch pwned) runs nothing" "no" "$pwned"
 
 # In a Markdown table Obsidian writes the alias pipe as \|: [[folder/note\|alias]] links note, not "note\".
 P=$T/pipe
@@ -213,6 +213,13 @@ printf -- '---\ntype: decision\nstatus: active\ncreated: %s\nupdated: %s\nprojec
 expect "an indented fence hides its links, and a link after it is still read" \
 "./DEV/hub.md → [[after-fences]]: no such note" "$(garden "$I" | grep -v -e orphan -e totals)"
 
+# SCRIPT-12: backticks closed on their own line are inline code, not a fence; a fence with an info string still is one.
+K=$T/inline-fence
+mkdir -p "$K/DEV"
+printf -- '---\ntype: decision\nstatus: active\ncreated: %s\nupdated: %s\nproject: shop\ntags: [x]\nsummary: "x"\n---\n\n- s:\n  ```x``` text\n\n[[after-inline]]\n\n```bash title="x"\n[[in-fence]]\n```\n\n~~~ `x`\n[[in-tilde]]\n~~~\n' $d $d > "$K/DEV/hub.md"
+expect "a link after inline triple backticks is checked" \
+"./DEV/hub.md → [[after-inline]]: no such note" "$(garden "$K" | grep -v -e orphan -e totals)"
+
 # BRAIN-29: a superseded note left in _inbox/ has its superseded_by checked like one in a topic folder.
 U=$T/inbox-superseded
 mkdir -p "$U/_inbox"
@@ -223,6 +230,59 @@ expect "superseded_by is checked for a note in _inbox/" \
 ./_inbox/b.md: status: superseded in _inbox/
 ./_inbox/b.md: status: superseded without superseded_by
 ./_inbox/a.md: superseded_by [[nope]]: no such note" "$(garden "$U" | grep -v -e orphan -e totals)"
+
+# BRAIN-33: an active note updated after the day it was verified is listed, with its refs to check again.
+M=$T/marked
+mkdir -p "$M/DEV" "$M/_inbox"
+marked() {   # path status verified extra-frontmatter
+  printf -- '---\ntype: decision\nstatus: %s\ncreated: 2026-09-01\nupdated: 2026-10-10\nproject: shop\ntags: [x]\nsummary: "x"\nverified: %s\n%b---\n' \
+    "$2" "$3" "$4" > "$M/$1"
+}
+marked DEV/with-refs.md active 2026-10-01 'refs:\n  - "shop:src/a.ts"\n  - "shop:src/b.ts"\n'
+marked DEV/no-refs.md active 2026-10-01 ''
+marked DEV/same-day.md active 2026-10-10 ''
+marked DEV/replaced.md superseded 2026-10-01 'superseded_by: "[[no-refs]]"\n'
+marked _inbox/capture.md active 2026-10-09 ''
+expect "a note changed since it was verified is listed with its refs" \
+"./DEV/no-refs.md: changed since verified 2026-10-01
+./DEV/with-refs.md: changed since verified 2026-10-01, re-check: shop:src/a.ts, shop:src/b.ts
+./_inbox/capture.md: changed since verified 2026-10-09" "$(garden "$M" | grep -v -e orphan -e totals -e 'approved capture')"
+
+# SCRIPT-11: a note that cannot be read is named, stays a link target, and the run goes on. Root reads any file.
+E=$T/unreadable
+mkdir -p "$E/DEV"
+printf 'x\n' > "$E/DEV/locked.md"
+printf -- '---\ntype: decision\nstatus: active\ncreated: %s\nupdated: %s\nproject: shop\ntags: [x]\nsummary: "x"\n---\n[[locked]]\n' $d $d > "$E/DEV/reader.md"
+chmod 000 "$E/DEV/locked.md"
+if [ ! -r "$E/DEV/locked.md" ]; then
+  out=$(garden "$E" 2>&1)
+  expect "an unreadable note is reported and the run goes on" "0 ./DEV/locked.md: cannot read (PermissionError)
+./DEV/reader.md: orphan
+totals: notes 1, orphans 1 (100%), inbox 0" "$? $out"
+fi
+
+# BRAIN-34: garden.py and the hooks judge a refs entry by one rule.
+N=$T/refs-rule
+mkdir -p "$N/DEV"
+refs='app:app/[...slug]/page.tsx app:a..b/c app:src/a:b.ts app:../up.ts app:src/../../up.ts app:src/.. app:/etc/x app:-x app:$x'
+{
+  printf -- '---\ntype: decision\nstatus: active\ncreated: %s\nupdated: %s\nproject: app\ntags: [x]\nsummary: "x"\nverified: %s\nrefs:\n' $d $d $d
+  printf '%s\n' "$refs" | tr ' ' '\n' | sed 's/.*/  - "&"/'
+  printf -- '---\n'
+} > "$N/DEV/refs.md"
+expect "a ref with three dots in a segment is valid; one that leaves the repository is not" \
+"./DEV/refs.md: invalid refs entry: app:../up.ts
+./DEV/refs.md: invalid refs entry: app:src/../../up.ts
+./DEV/refs.md: invalid refs entry: app:src/..
+./DEV/refs.md: invalid refs entry: app:/etc/x
+./DEV/refs.md: invalid refs entry: app:-x
+./DEV/refs.md: invalid refs entry: app:\$x" "$(garden "$N" | grep -v -e orphan -e totals)"
+expect "the hooks accept the same entries" "a..b/c app/[...slug]/page.tsx src/a:b.ts" \
+  "$(python3 -I -B -c 'import sys
+sys.path.insert(0, sys.argv[1] + "/plugin/hooks")
+import _notes, _vault
+meta = _notes.frontmatter(open(sys.argv[2]).read())
+print(*sorted(_vault.refset(meta["refs"], "app")))' "$R" "$N/DEV/refs.md" 2>&1)"
 
 out=$(python3 -I "$G" "$V" yesterday 2>&1)
 expect "a bad date is a usage error" "2 usage: garden.py <vault> [<today YYYY-MM-DD>]" "$? $out"

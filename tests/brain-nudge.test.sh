@@ -58,7 +58,7 @@ check "second dispatch in the same session: silent" "$r" silent
 run brain-nudge.py "$(json a2 "$tmp/empty.jsonl" Workflow)"
 check "Workflow run: reminder" "$r" fire
 run brain-nudge.py "$(json a3 "$tmp/empty.jsonl" Task)"
-check "Task (older Agent name): reminder" "$r" fire
+check "Task, the Agent tool's name before Claude Code 2.1.63: silent" "$r" silent
 run brain-nudge.py "$(json a4 "$tmp/empty.jsonl" Bash)"
 check "another tool: silent" "$r" silent
 run brain-nudge.py "$(json a5 "$tmp/searched.jsonl" Agent)"

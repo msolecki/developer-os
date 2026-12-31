@@ -25,10 +25,19 @@ line 3: pass...
 exit=1" "$(scan "$aws
 ok
 $pw" "$S")"
-# A file named as an argument is not scanned, so it must never read as clean.
+# PERF-08: files named as arguments are scanned by one process; only hits are printed, each with its file.
 printf 'key %s\n' "$aws" > "$T/note.md"
-expect "a path argument is a usage error, not a clean scan" "usage: secret_scan.py < <file>
-exit=2" "$(python3 -I "$S" "$T/note.md" </dev/null 2>&1; echo "exit=$?")"
+printf 'nothing here\n' > "$T/clean.md"
+printf 'ok\n%s\n' "$pw" > "$T/it's a note.md"
+paths() { python3 -I "$S" "$@" </dev/null 2>&1; echo "exit=$?"; }
+expect "hits in several files name each file and line" "$T/note.md: line 1: AKIA...
+$T/it's a note.md: line 2: pass...
+exit=1" "$(paths "$T/note.md" "$T/clean.md" "$T/it's a note.md")"
+expect "clean files print nothing" "exit=0" "$(paths "$T/clean.md" "$T/clean.md")"
+expect "an unreadable file fails the scan, and the others are still scanned" \
+"$T/gone.md: scan failed: FileNotFoundError
+$T/note.md: line 1: AKIA...
+exit=2" "$(paths "$T/gone.md" "$T/note.md")"
 
 v=$(printf 'abcd%s' '1234efgh5678')
 for k in "AWS_SECRET_ACCESS_KEY=wJalr$v" "SECRET_KEY=django-insecure-$v" "PRIVATE_KEY=$v" "\"secret_key\": \"$v\""; do

@@ -1,14 +1,14 @@
 #!/bin/sh
-# Tests plugin/skills/skill-usage/usage.py and scripts/usage-report.py against synthetic transcripts.
+# Tests scripts/usage.py and scripts/usage-report.py against synthetic transcripts.
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
 R=$(cd "$(dirname "$0")/.." && pwd)
-U=$R/plugin/skills/skill-usage/usage.py
+U=$R/scripts/usage.py
 M=$R/scripts/usage-report.py
 # No case may read this machine's own history: a case that names no fixture reads these empty directories.
 export HOME="$T/nohome" CLAUDE_CONFIG_DIR="$T/nohome/.claude" CLAUDE_PLUGIN_DATA="$T/nodata" TMPDIR="$T/notmp"
 . "$(dirname "$0")/lib.sh" || exit 1
-expect() { assert_eq "skill-usage: $1" "$2" "$3"; }
+expect() { assert_eq "usage-report: $1" "$2" "$3"; }
 today=$(date -u +%F)
 mkdir -p "$T/projects/p" "$T/second/projects/s"
 call='{"message":{"content":[{"type":"tool_use","name":"Skill","input":{"skill":"developer-os:brain2x"}}]},"uuid":"aaaa-1111","timestamp":"'"$today"'T10:00:00.000Z"}'
@@ -48,9 +48,9 @@ out=$(python3 -I "$U" --listing --typed --preloaded 2>&1)
 expect "two reports at once are a usage error" "2 $usage" "$? $out"
 for flag in --asks --outcomes --source; do
   out=$(python3 -I "$U" $flag 2>&1)
-  expect "$flag is a maintainer report, not one of the skill" "2 $usage" "$? $out"
+  expect "$flag is a report of usage-report.py, not of usage.py" "2 $usage" "$? $out"
 done
-report="usage: usage-report.py (--source | --asks | --outcomes [--all]) [<extra config dir> ...]"
+report="usage: usage-report.py (--source | --asks | --outcomes [--all] | --vault <dir>) [<extra config dir> ...]"
 out=$(python3 -I "$M" 2>&1)
 expect "the maintainer script needs one report" "2 $report" "$? $out"
 out=$(python3 -I "$M" --asks --source 2>&1)
@@ -87,16 +87,16 @@ expect "--source splits user, hook and model calls and counts the nudges" "sessi
   "$(CLAUDE_CONFIG_DIR=$T/src python3 -I "$M" --source)"
 
 # --preloaded: skills the plugin's agents preload, with those agents' dispatches in the last 30 days.
-mkdir -p "$T/plug/skills/skill-usage" "$T/plug/agents" "$T/pre/projects/p"
-cp "$U" "$T/plug/skills/skill-usage/usage.py"
-printf -- '---\nname: rev\nskills:\n  - developer-os:testing-conventions\n---\n\nBody.\n' > "$T/plug/agents/rev.md"
-printf -- '---\nname: qa\nskills: [developer-os:testing-conventions, developer-os:spec]\n---\n' > "$T/plug/agents/qa.md"
+mkdir -p "$T/plug/scripts" "$T/plug/plugin/agents" "$T/pre/projects/p"
+cp "$U" "$T/plug/scripts/usage.py"
+printf -- '---\nname: rev\nskills:\n  - developer-os:testing-conventions\n---\n\nBody.\n' > "$T/plug/plugin/agents/rev.md"
+printf -- '---\nname: qa\nskills: [developer-os:testing-conventions, developer-os:spec]\n---\n' > "$T/plug/plugin/agents/qa.md"
 {
   printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Agent","input":{"description":"x","subagent_type":"developer-os:rev","prompt":"y"}}]},"uuid":"3333-0001","timestamp":"'"$today"'T10:00:00.000Z"}'
   printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Agent","input":{"description":"x","subagent_type":"developer-os:qa","prompt":"y"}}]},"uuid":"3333-0002","timestamp":"2020-01-01T10:00:00.000Z"}'
 } > "$T/pre/projects/p/e.jsonl"
 expect "--preloaded lists preloaded skills, so none is taken for unused" "$(printf 'spec qa 0\ntesting-conventions qa,rev 1')" \
-  "$(CLAUDE_CONFIG_DIR=$T/pre python3 -I "$T/plug/skills/skill-usage/usage.py" --preloaded)"
+  "$(CLAUDE_CONFIG_DIR=$T/pre python3 -I "$T/plug/scripts/usage.py" --preloaded)"
 # The user's own agents preload the user's own skills: without them such a skill would read as unused.
 mkdir -p "$T/pre/agents"
 printf -- '---\nname: mine\nskills: [my-skill]\n---\n' > "$T/pre/agents/mine.md"
@@ -104,17 +104,17 @@ printf '%s\n' '{"message":{"content":[{"type":"tool_use","name":"Agent","input":
   >> "$T/pre/projects/p/e.jsonl"
 expect "--all --preloaded counts the user's own agents" \
   "$(printf 'developer-os:spec qa 0\ndeveloper-os:testing-conventions qa,rev 1\nmy-skill mine 1')" \
-  "$(CLAUDE_CONFIG_DIR=$T/pre python3 -I "$T/plug/skills/skill-usage/usage.py" --all --preloaded)"
+  "$(CLAUDE_CONFIG_DIR=$T/pre python3 -I "$T/plug/scripts/usage.py" --all --preloaded)"
 # One agent home reached twice (here through a symlink), and a project agent named as a user agent, count once.
 ln -s "$T/pre" "$T/pre-link"
 expect "--preloaded counts an agent home given twice once" \
   "$(printf 'developer-os:spec qa 0\ndeveloper-os:testing-conventions qa,rev 1\nmy-skill mine 1')" \
-  "$(CLAUDE_CONFIG_DIR=$T/pre python3 -I "$T/plug/skills/skill-usage/usage.py" --all --preloaded "$T/pre-link")"
+  "$(CLAUDE_CONFIG_DIR=$T/pre python3 -I "$T/plug/scripts/usage.py" --all --preloaded "$T/pre-link")"
 mkdir -p "$T/prj/.git" "$T/prj/.claude/agents"
 cp "$T/pre/agents/mine.md" "$T/prj/.claude/agents/mine.md"
 expect "--preloaded counts same-named user and project agents once" \
   "$(printf 'developer-os:spec qa 0\ndeveloper-os:testing-conventions qa,rev 1\nmy-skill mine 1')" \
-  "$(cd "$T/prj" && CLAUDE_CONFIG_DIR=$T/pre python3 -I "$T/plug/skills/skill-usage/usage.py" --all --preloaded)"
+  "$(cd "$T/prj" && CLAUDE_CONFIG_DIR=$T/pre python3 -I "$T/plug/scripts/usage.py" --all --preloaded)"
 
 # --asks: per-rule counts from the guard ask log and its rotated file, and the sessions the asks came from.
 G=$T/ask/plugins/data/developer-os-developer-os/guard
@@ -185,7 +185,23 @@ expect "--vault reports read-through, the brain-search trend and the inbox" \
   "$(CLAUDE_CONFIG_DIR=$T/vlt python3 -I "$U" --vault "$T/vault")"
 
 # vault-list: sessions given the brain-index list, those of them that read a note, and notes read on and off the list.
-listed() { printf '%s\n' '{"type":"attachment","attachment":{"type":"hook_success","hookName":"SessionStart:startup","content":"## Project knowledge in the vault (p)\nRead the note...\nDEV/x.md — X.\n_inbox/a.md (inbox) — unreviewed, summary not shown\n+3 more: use brain-search\n"},"sessionId":"'"$1"'","uuid":"'"$2"'","timestamp":"'"$3"'T09:00:00.000Z"}'; }
+# usage.py parses what brain-index.py prints, so the list is that hook's own output for this vault.
+mkdir -p "$T/idx/config" "$T/idx/repo"
+git init -q "$T/idx/repo"
+printf '**Vault project slug:** `p`\n' > "$T/idx/repo/_Context.md"
+printf 'Brain vault: %s\n' "$T/vault" > "$T/idx/config/CLAUDE.md"
+printf -- '---\nstatus: active\nupdated: %s\nsummary: "X."\nproject: p\n---\n' "$today" > "$T/vault/DEV/x.md"
+printf -- '---\nstatus: inbox\nupdated: %s\nsummary: "A."\nproject: p\n---\n' "$today" > "$T/vault/_inbox/a.md"
+index=$(printf '{"source":"startup","cwd":"%s"}' "$T/idx/repo" |
+  env -i PATH="$PATH" HOME="$T/idx" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 CLAUDE_CONFIG_DIR="$T/idx/config" \
+    CLAUDE_PLUGIN_DATA="$T/idx/data" DEVELOPER_OS_HOOK_TRACE=1 python3 "$R/plugin/hooks/brain-index.py" 2>&1)
+listed() {
+  python3 -I -c 'import json, sys
+body, session, uid, day = sys.argv[1:]
+att = {"type": "hook_success", "hookName": "SessionStart:startup", "content": body}
+print(json.dumps({"type": "attachment", "attachment": att, "sessionId": session, "uuid": uid,
+                  "timestamp": day + "T09:00:00.000Z"}, separators=(",", ":"), ensure_ascii=False))' "$index" "$1" "$2" "$3"
+}
 {
   listed s1 5555-0001 "$today"
   listed s4 5555-0002 "$today"
@@ -203,6 +219,15 @@ expect "--vault vault-list counts a note read off the list" \
 expect "--all --vault counts the plugin-prefixed brain-search call" \
   "$(printf 'vault-reads 5 5 3 3\nvault-list 2 1 2 1\nbrain-search 1 1\ninbox 2')" \
   "$(CLAUDE_CONFIG_DIR=$T/vlt python3 -I "$U" --all --vault "$T/vault")"
+expect "usage-report.py --vault prints the vault counts, vault-list included" \
+  "$(printf 'vault-reads 5 5 3 3\nvault-list 2 1 2 1\nbrain-search 1 1\ninbox 2')" \
+  "$(CLAUDE_CONFIG_DIR=$T/vlt python3 -I "$M" --vault "$T/vault" 2>&1)"
+out=$(python3 -I "$M" --vault "$T/none" 2>&1)
+expect "usage-report.py --vault needs a directory" \
+  "2 usage: usage-report.py (--source | --asks | --outcomes [--all] | --vault <dir>) [<extra config dir> ...]" "$? $out"
+out=$(python3 -I "$M" --vault "$T/vault" --asks 2>&1)
+expect "usage-report.py takes one report, --vault included" \
+  "2 usage: usage-report.py (--source | --asks | --outcomes [--all] | --vault <dir>) [<extra config dir> ...]" "$? $out"
 
 # The 30-day window includes the day exactly 30 days back and excludes the 31st.
 day30=$(python3 -c 'import datetime as d; print(d.date.today() - d.timedelta(days=30))')

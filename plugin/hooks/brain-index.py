@@ -124,9 +124,10 @@ def main():
     # After a compaction only the project's own notes come back; the stack's notes of other projects need no re-read.
     names, tags = stack(dirs[0]) if source != "compact" else ([], set())
     found, partial = notes(vault, slug, tags)
-    if not found:
-        return
     own = [n for n in found if not n[7]]
+    # The slug is repository content: one invented by a cloned repository, with a stack marker, is shown nothing.
+    if not own:
+        return
     want = work_terms(dirs[0])
     # A word most of the project's notes carry (the project's own name, its main folder) ranks nothing.
     common = {t for t in want if sum(t in n[8][0] or t in n[8][1] for n in own) > max(3, len(own) // 4)}

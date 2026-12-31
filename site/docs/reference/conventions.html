@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/conventions.md@a6851c073aa6">
+<meta name="dos-source" content="docs/reference/conventions.md@b882834f5474">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -145,12 +145,12 @@ plugin/skills/pr-cycle/SKILL.md:2-5, plugin/skills/testing-conventions/SKILL.md:
 plugin/skills/pr-cycle/SKILL.md:6).</li>
 <li>A description starts with <code>Use when</code>, quoting example phrases the user would type, then says what the skill does
 (plugin/skills/fix-pr/SKILL.md:3, plugin/skills/pr-cycle/SKILL.md:3, plugin/skills/plan-status/SKILL.md:3);
-incident-postmortem, release-changelog and skill-usage say what they do first.</li>
+incident-postmortem and release-changelog say what they do first.</li>
 <li>A <code>*-conventions</code> skill lists the files it applies to as a YAML list under <code>paths:</code> (plugin/skills/testing-conventions/SKILL.md:6,
 plugin/skills/typescript-conventions/SKILL.md:6, plugin/skills/comments-conventions/SKILL.md:6).</li>
-<li>Only a skill with <code>context: fork</code> sets <code>disallowed-tools</code> (plugin/skills/skill-usage/SKILL.md:10): outside a fork
-the tools stay removed until the next user message, so the caller cannot edit either. A read-only skill that runs
-in the caller's context says so in its text (plugin/skills/brain-search/SKILL.md:10,
+<li>Only a skill with <code>context: fork</code> may set <code>disallowed-tools</code> (the Skill fields stage of <code>scripts/check.sh</code>; no
+shipped skill does): outside a fork the tools stay removed until the next user message, so the caller cannot edit
+either. A read-only skill that runs in the caller's context says so in its text (plugin/skills/brain-search/SKILL.md:10,
 plugin/skills/plan-status/SKILL.md:10, plugin/skills/setup-check/SKILL.md:11).</li>
 <li>An action skill with ordered steps names them <code>## &lt;N&gt;. &lt;Title&gt;</code>, then closes with <code>## Stop point</code> followed by
 <code>## Never</code> (plugin/skills/fix-pr/SKILL.md:11-43, plugin/skills/pr-cycle/SKILL.md:13-58); implement-backlog's

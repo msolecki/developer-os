@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/overview.md@9599293368f7">
+<meta name="dos-source" content="docs/product/overview.md@815ba2c97cf0">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -68,11 +68,13 @@ the user review, garden and consolidate what was captured. The vault is plain Ma
 reads and writes it with its own file tools. The user approves everything that becomes knowledge.</li>
     </ol>
     <p>The plugin is Markdown and JSON plus ten Python 3 hook scripts (standard library only). There is no server, database,
-stored index, binary or network call in the plugin's hooks. Seven skill scripts start other programs, only on your behalf: <code>git</code> in brain-capture,
-brain-garden, docs-sync, session-retro and parallel-lanes, <code>gh auth status</code> (which asks GitHub whether the login
-works) and version checks in setup-check, the <code>claude -p</code> lanes you approved in parallel-lanes, and <code>git ls-files</code>
-and the screened backlog <code>Check</code>s (<code>sh -c</code>) in audit-to-backlog's <code>run_checks.py</code>, used by its Workflow variant only;
-a script a <code>Check</code> runs must be tracked and named with <code>--read</code>.</p>
+stored index, binary or network call in the plugin's hooks. Nine skill scripts start other programs, only on your behalf:
+<code>git</code> in brain-capture, brain-garden, docs-sync, session-retro, implement-backlog (two scripts) and parallel-lanes;
+<code>gh auth status</code> (which asks GitHub whether the login works) and version checks in setup-check; in parallel-lanes also
+the <code>claude -p</code> lanes you approved (through <code>sh</code>), each lane's check and the repository's <code>pre-commit</code> hook at
+integrate, <code>caffeinate</code> on macOS, <code>ps</code> and <code>lsof</code>; and <code>git ls-files</code> and the screened backlog <code>Check</code>s (<code>sh -c</code>) in
+audit-to-backlog's <code>run_checks.py</code>, used by its Workflow variant only; a script a <code>Check</code> runs must be tracked and
+named with <code>--read</code>.</p>
     <h2 id="who-it-is-for">Who it is for</h2>
     <ul>
 <li>The primary user is a developer working alone or in a small team on several client and product
@@ -111,7 +113,7 @@ startup hook reminds you when it is due, and you run it (D22).</li>
         <tbody>
           <tr><td>Brain skills</td><td>8</td><td><code>plugin/skills/brain-*</code></td></tr>
           <tr><td>Engineering skills</td><td>20</td><td><code>plugin/skills/</code></td></tr>
-          <tr><td>Session skills</td><td>3 (session-retro, skill-usage, setup-check)</td><td><code>plugin/skills/</code></td></tr>
+          <tr><td>Session skills</td><td>2 (session-retro, setup-check)</td><td><code>plugin/skills/</code></td></tr>
           <tr><td>Conventions skills</td><td>7 (<code>*-conventions</code>)</td><td><code>plugin/skills/</code></td></tr>
           <tr><td>Agents</td><td>14</td><td><code>plugin/agents/</code></td></tr>
           <tr><td>Output styles</td><td>3</td><td><code>plugin/output-styles/</code></td></tr>
@@ -152,16 +154,16 @@ release changed.</p>
         <thead><tr><th scope="col">Risk</th><th scope="col">Effect</th><th scope="col">Mitigation today</th></tr></thead>
         <tbody>
           <tr><td>Rules and descriptions grow until they crowd the context</td><td>Every session pays for them</td><td>Byte and character caps in the Session budget and Skill descriptions stages of <code>scripts/check.sh</code></td></tr>
-          <tr><td>A skill's description does not match how the user asks</td><td>The skill never fires</td><td>Trigger phrases in descriptions, <code>trigger-*</code> evals, the <code>skill-usage</code> report</td></tr>
+          <tr><td>A skill's description does not match how the user asks</td><td>The skill never fires</td><td>Trigger phrases in descriptions, <code>trigger-*</code> evals, Claude Code's <code>/skill-doctor</code></td></tr>
           <tr><td>An update changes the hooks, which run in every session</td><td>Unreviewed code runs in the user's shell</td><td>Hooks are short Python 3 scripts, standard library only, with tests; <code>SECURITY.md</code> asks users to review each update's diff</td></tr>
           <tr><td>An unreviewed agent note is treated as fact</td><td>Wrong knowledge spreads</td><td><code>status: active</code> only after the user approves the note's text; brain-search marks inbox claims as unreviewed</td></tr>
           <tr><td>Vault content reaches the model provider</td><td>Client context leaves the disk</td><td>Redaction in brain-capture; privacy rules in <a href="../workflow.html#privacy">workflow.md</a></td></tr>
-          <tr><td>Past session transcripts are read</td><td>Text from earlier conversations enters a session</td><td>Only two skill scripts read the local transcripts under <code>~/.claude/projects</code>, and only when you run them: skill-usage's <code>usage.py</code> prints counts only; session-retro's <code>harvest.py</code>, only with a window argument, prints redacted one-line snippets from the current repository's sessions. Neither makes a network call; the output reaches the model provider only as session context (<a href="../security.html#scope">SECURITY.md</a>)</td></tr>
+          <tr><td>Past session transcripts are read</td><td>Text from earlier conversations enters a session</td><td>Only one skill script reads the local transcripts under <code>~/.claude/projects</code>, and only when you run it: session-retro's <code>harvest.py</code>, only with a window argument, prints redacted one-line snippets from the current repository's sessions. It makes no network call; the output reaches the model provider only as session context (<a href="../security.html#scope">SECURITY.md</a>)</td></tr>
         </tbody>
       </table>
     </div>
 <nav class="doc-foot" aria-label="Pagination">
-  <a href="../../docs/workflow.html">How to work: brain + code</a>
+  <a href="../../workflow.html">Workflow at a glance</a>
   <a href="../../docs/product/functional-spec.html">Functional specification</a>
 </nav>
   </main>

@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/pitfalls.md@1312e1b4a09f">
+<meta name="dos-source" content="docs/pitfalls.md@f8166ea53ee9">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -212,15 +212,13 @@ share the CPUs.</li>
 head</code> never ends where SIGPIPE is ignored, as in an agent's shell.</li>
 <li><strong>Breaks if changed:</strong> the check fails on its own test file, or the test hangs under an agent.</li>
     </ul>
-    <h2 id="skill-usage-reads-transcripts-session-retro-must-not">skill-usage reads transcripts; session-retro must not</h2>
+    <h2 id="session-retro-reads-past-transcripts-only-with-a-window">session-retro reads past transcripts only with a window</h2>
     <ul>
-<li><strong>Where:</strong> <code>plugin/skills/skill-usage/SKILL.md</code>, <code>plugin/skills/session-retro/SKILL.md</code></li>
-<li><strong>Looks like:</strong> a contradiction between two skills.</li>
-<li><strong>Why it is deliberate:</strong> skill-usage is invoked by the user, counts fixed patterns with <code>usage.py</code> (Skill
-calls, skill listings, hook contexts that name a skill, agent dispatches, Reads under the vault) and prints counts
-only, never content, names of files or paths. session-retro runs on a hook nudge and works from the
-conversation in context; only with a window argument does its <code>harvest.py</code> read past transcripts, of this
-repository unless asked, redacted and without file names.</li>
+<li><strong>Where:</strong> <code>plugin/skills/session-retro/SKILL.md</code></li>
+<li><strong>Looks like:</strong> a retro that ignores the history on disk.</li>
+<li><strong>Why it is deliberate:</strong> session-retro runs on a hook nudge and works from the conversation in context; only with a
+window argument does its <code>harvest.py</code> read past transcripts, of this repository unless asked, redacted and without
+file names.</li>
 <li><strong>Breaks if changed:</strong> session-retro reading transcripts would pull other projects' content into
 the session unasked.</li>
     </ul>

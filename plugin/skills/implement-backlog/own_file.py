@@ -29,7 +29,7 @@ def main(argv):
     foreign = False
     for path in argv:
         why = _devos.foreign(dirs[0], path) if dirs else "git finds no repository here"
-        if why == _devos.ABSENT and not os.path.lexists(os.path.join(dirs[0], path)):
+        if why == _devos.ABSENT:
             print("absent: %s" % path)
             continue
         print("not own: %s: %s" % (path, why) if why else "own: %s" % path)

@@ -78,7 +78,7 @@
       <div>
         <span class="eyebrow">For developers who let Claude Code work on its own</span>
         <h1>Claude Code that works like a careful engineer <span>and asks before risky moves.</span></h1>
-        <p class="lede">Let Claude Code work on its own without losing a day's work to a force push or a deleted folder, without code that only its author checked, and without a &ldquo;fixed&rdquo; that no test backs up. developer-os is a free plugin that adds a <b>guard</b> that asks before risky commands, a <b>second agent</b> that reviews the code, and <b>backlogs</b> where every item names a file and line. Memory across sessions is optional.</p>
+        <p class="lede">Let Claude Code work on its own with less risk of losing a day's work to a force push or a deleted folder, of merging code that only its author checked, or of taking a &ldquo;fixed&rdquo; that no test backs up. developer-os is a free plugin that adds a <b>guard</b> that asks before risky commands, a <b>second agent</b> that reviews the code, and <b>backlogs</b> where every item names a file and line. Memory across sessions is optional.</p>
         <div class="cta-row">
           <a class="btn btn-solid" href="#install">Install in two commands</a>
           <a class="btn btn-ghost" href="#video">Watch it in three minutes</a>
@@ -92,9 +92,10 @@
         <p class="small hero-note">It reminds the agent to run the project's checks before every commit, and pushes or merges only when you say so. No vault, server or account needed. <a href="#problem">See what it fixes</a> · <a href="#compare">Why not just a CLAUDE.md?</a></p>
         <div class="hero-meta">
           <span class="badge info">Free, MIT licensed</span>
-          <span class="badge info">No server, no telemetry</span>
+          <span class="badge info">The plugin has no server and no telemetry</span>
           <span class="badge ok">Asks, never blocks on its own</span>
         </div>
+        <p class="small">This website, unlike the plugin, <a href="docs/workflow.html#this-website">counts visits without cookies</a>.</p>
       </div>
 
       <figure class="sysmap" id="sysmap" aria-labelledby="sysmap-title">
@@ -116,9 +117,9 @@
       <p class="sec-label"><b>01</b>the problem</p>
       <h2><span>Claude Code is fast.</span> It is not yet a careful engineer.</h2>
       <p class="section-copy">An AI coding agent's defaults are not the habits of a senior developer. Here is what goes wrong, and what developer-os does about each. New to hooks, skills and agents? The <a href="docs/glossary.html">glossary</a> explains each in a line.</p>
-      <div class="hooks hooks-4">
+      <div class="hooks">
         <div class="hook">
-          <p class="event">It acts without asking <a class="badge ask" href="#try-guard">guard</a></p>
+          <p class="event">It acts without asking <a class="badge ask" href="#try-guard" data-needs-script hidden>guard</a></p>
           <p>Force push, a push to the default branch, <code>rm -rf</code>, a new dependency, a production deploy: the guard reads each command before it runs and asks you about the risky ones, and these ask even in auto mode. It asks; it never blocks on its own.</p>
           <p><b>You keep your uncommitted work and your shared history.</b></p>
         </div>
@@ -153,7 +154,7 @@
           <p class="small">The full list of what it asks about is in the <a href="docs/reference/hooks.html">hooks reference</a>.</p>
         </div>
         <div class="terminal"><div class="terminal-bar"><i></i><i></i><i></i><span>claude · guard</span></div>
-          <div class="wf-term try-out" id="try-out" role="status" aria-live="polite" tabindex="0"><div class="tl-dim">Pick a command on the left.</div></div>
+          <div class="wf-term try-out" id="try-out" role="status" aria-label="The guard's answer" aria-live="polite" tabindex="0"><div class="tl-dim">Pick a command on the left.</div></div>
         </div>
       </div>
     </div>
@@ -185,7 +186,7 @@
           <div class="wf-controls" hidden><button class="wf-btn" id="wf-term-play" type="button">Play</button></div>
         </div>
         <div class="terminal"><div class="terminal-bar"><i></i><i></i><i></i><span>claude · ~/work/shop</span></div>
-          <div class="wf-term" id="wf-term" role="log" aria-live="off" tabindex="0">
+          <div class="wf-term" id="wf-term" role="log" aria-label="Session transcript" aria-live="off" tabindex="0">
 <div class="tl-cmd">$ claude</div>
 <div class="tl-hook">SessionStart · Vault: 3 inbox notes older than 7 days. <span data-quote="plugin/hooks/notices.py">Ask for brain-review.</span></div>
 <div class="tl-you">&gt; Add retries with backoff to the webhook handler</div>
@@ -248,7 +249,7 @@
     <div class="wrap">
       <p class="sec-label"><b>05</b>inside</p>
       <h2><span>Say what you want.</span> The matching skill runs.</h2>
-      <p class="section-copy">A skill is a set of instructions the agent loads when your request matches it. You do not need to learn command names: ask the way you would ask a colleague. You start release-changelog and skill-usage yourself, by name. Each skill page says when it runs, what it writes, where it stops and what it never does.</p>
+      <p class="section-copy">A skill is a set of instructions the agent loads when your request matches it. You do not need to learn command names: ask the way you would ask a colleague. You start release-changelog yourself, by name. Each skill page says when it runs, what it writes, where it stops and what it never does.</p>
       <ul class="say">
         <li><a href="skills/code-review.html"><q>Review my changes.</q><span class="skill">code-review</span></a></li>
         <li><a href="skills/fix-pr.html"><q>Fix the review comments on the PR.</q><span class="skill">fix-pr</span></a></li>
@@ -266,7 +267,7 @@
         </div>
         <div>
           <h3>Project hygiene and sessions</h3>
-          <p class="wf-chips"><a href="skills/docs-sync.html">docs-sync</a><a href="skills/project-init.html">project-init</a><a href="skills/project-baseline.html">project-baseline</a><a href="skills/instruction-review.html">instruction-review</a><a href="skills/plan-status.html">plan-status</a><a href="skills/session-retro.html">session-retro</a><a href="skills/skill-usage.html">skill-usage</a><a href="skills/setup-check.html">setup-check</a><a href="skills/client-reply.html">client-reply</a></p>
+          <p class="wf-chips"><a href="skills/docs-sync.html">docs-sync</a><a href="skills/project-init.html">project-init</a><a href="skills/project-baseline.html">project-baseline</a><a href="skills/instruction-review.html">instruction-review</a><a href="skills/plan-status.html">plan-status</a><a href="skills/session-retro.html">session-retro</a><a href="skills/setup-check.html">setup-check</a><a href="skills/client-reply.html">client-reply</a></p>
         </div>
         <div>
           <h3>Memory, with a vault</h3>
@@ -361,7 +362,7 @@
           </details>
           <details>
             <summary>Will it commit or push on its own?</summary>
-            <p>It runs the project's checks before every commit, and its skills never commit to your default branch. A push or a merge waits for your yes unless you asked for it. The README's opening says when it commits without asking. <a href="docs/readme.html">README</a></p>
+            <p>Before every commit it runs the project's fast check, and its skills never commit to your default branch. It asks before a commit unless you picked an option that includes the commit, or your user-level or project instructions authorize commits. A push or a merge waits for your yes unless your request already asked for it. <a href="docs/readme.html">README</a></p>
           </details>
           <details>
             <summary>Does it send my code or notes anywhere?</summary>
@@ -369,7 +370,7 @@
           </details>
           <details id="faq-cost">
             <summary>How much context does it cost per session?</summary>
-            <p>Under 7,000 tokens of rules and skill and agent descriptions per session, under a hard cap. A skill's full text loads only when it runs. <a href="docs/readme.html">The exact figure</a></p>
+            <p>A session loads at most 29,008 characters (about 7,252 tokens) of rules, notices, an output style and the listing of skills and agents, under hard caps. A skill's full text loads only when it runs. <a href="docs/readme.html">README</a></p>
           </details>
           <details>
             <summary>Does it change how Claude behaves in all my projects?</summary>

@@ -43,12 +43,14 @@ trap 'interrupted 130' INT
 trap 'interrupted 143' TERM
 
 files '*.json' | while IFS= read -r -d '' f; do
+  # jq empty accepts a file with no value at all.
+  [ -s "$f" ] || fail json "$f" "empty file"
   jq empty "$f" || fail json "$f" "invalid JSON"
 done
 
 files 'plugin/*.md' 'evals/*.md' 'docs/*.md' | ruby -e '
   require "date"; require "yaml"
-  read_only = %w[brain-search plan-status setup-check skill-usage]
+  read_only = %w[brain-search plan-status setup-check]
   total = 0
   $stdin.read.split("\0").each do |f|
     bad = ->(why) { abort "frontmatter: #{f}: #{why}" }
@@ -186,7 +188,9 @@ names() {
   # A template the sed below no longer reads would compare nothing and pass.
   [ "$count" -gt 0 ] || fail standard plugin/project-template/ "no name read for the docs/$1 line of \"## The standard\""
 }
-sed -nE 's/^## (.*)/\1/p; s/^\*\*([^*:]+):\*\*.*/\1/p' "$t/decisions/0001-template.md" | names decisions/
+# Headings and bold fields go separately: together, either kind kept the count above zero with the other gone.
+sed -nE 's/^## (.*)/\1/p' "$t/decisions/0001-template.md" | names decisions/
+sed -nE 's/^\*\*([^*:]+):\*\*.*/\1/p' "$t/decisions/0001-template.md" | names decisions/
 sed -nE 's/^- \*\*([^*:]+):\*\*.*/\1/p' "$t/pitfalls.md" | names pitfalls.md
 sed -nE 's/^(## .*)/\1/p' "$t/CURRENT-STATE.md" | names CURRENT-STATE.md
 
@@ -444,6 +448,12 @@ gate .github/workflows/release.yml "$fp"'"\$TAG\^\{commit\}"\)" >/dev/null'"$sto
   "the first-parent check (git rev-list --first-parent) does not exit 1 when it fails"
 gate .github/workflows/pages.yml "$fp"'"\$GITHUB_SHA\^\{commit\}"\)" >/dev/null'"$stops" \
   "no first-parent check (git rev-list --first-parent) that exits 1 for a dispatch from a tag"
+gate .github/workflows/release.yml 'python3 scripts/check-release\.py versions --tag "\$TAG"$' \
+  "scripts/check-release.py does not compare the tag (versions --tag \"\$TAG\")"
+gate .github/workflows/release.yml 'needs: release$' "the pages job does not wait for the release job (needs: release)"
+gate .github/workflows/pages.yml "if: startsWith\(github\.ref, 'refs/tags/v'\)\$" \
+  "the deploy job is not limited to v* tags (if: startsWith(github.ref, 'refs/tags/v'))"
+gate .github/workflows/check.yml 'needs: \[check, hooks\]$' "the required job does not need check and hooks (needs: [check, hooks])"
 # The check stage below runs zizmor --offline; its online audits (known-vulnerable actions, impostor commits) run in CI
 # for a pull request that changes a workflow or an action, with the job's read-only token (S6-11).
 { grep -qE '^ +zizmor --min-severity medium \.github$' .github/workflows/check.yml &&
@@ -534,22 +544,28 @@ mismatches=$(files README.md plugin/README.md 'docs/*.md' evals/README.md CHANGE
   value = ->(w) { t, u = w.downcase.split("-"); tens.include?(t) ? (tens.index(t) + 2) * 10 + units.index(u.to_s).to_i : units.index(t) }
   prose = ["between two skills", "each of six hooks", "Three skills sit outside", "(two skills cover"]
   history = %w[docs/product/decisions.md site/docs/product/decisions.html]
-  words = /(?<![\w-])(#{num}) (?:developer-os )?(?:small )?(skills|agents|subagents|output styles|hooks|(?:Python 3 )?hook scripts|Python 3 scripts)(?![\w-]|\.\w)/i
+  # Digits and number words read the same nouns; "small hooks" are the hook scripts, a bare "hooks" the entries.
+  noun = "(?:developer-os )?(small )?(skills|agents|subagents|output styles|hooks|(?:Python 3 )?hook scripts|Python 3 scripts)(?![\\w-]|\\.\\w)"
+  words = /(?<![\w-])(#{num}) #{noun}/i
+  digits = /(?<![\w-])(?<!Python )([0-9]+) #{noun}/i
+  kind = ->(small, n) {
+    k = n.downcase.sub("subagents", "agents").sub(/\A(?:python 3 )?(?:hook )?scripts\z/, "hook scripts")
+    small && k == "hooks" ? "hook scripts" : k
+  }
   $stdin.read.split("\0").each do |f|
     lines = File.readlines(f)
     lines.each.with_index(1) do |l, i|
       break if f == "CHANGELOG.md" && l.start_with?("## [") && !l.start_with?("## [Unreleased]")
       break if f == "site/docs/changelog.html" && l =~ /<h2[^>]*>\[/ && l !~ /\[Unreleased\]/
-      l.scan(/\b[0-9]+ (?:skills|agents|output styles|hooks|eval cases|cases)\b(?! of\b)/) { |m| puts "#{f}:#{i}:#{m}" }
-      l.scan(/(?<!Python )\b([0-9]+) (?:small )?(?:Python 3 )?hook scripts\b/) { |n,| puts "#{f}:#{i}:#{n} hook scripts" }
+      l.scan(/\b[0-9]+ (?:eval cases|cases)\b(?! of\b)/) { |m| puts "#{f}:#{i}:#{m}" }
+      l.scan(digits) { |n, small, what| puts "#{f}:#{i}:#{n} #{kind[small, what]}" }
       # A phrase wrapped onto the next line is read whole, but only a number word on this line counts.
       unless history.include?(f)
         cur = l.chomp
         w = prose.reduce("#{cur} #{lines[i].to_s.strip[/\A(?:\S+\s+){0,3}\S*/]}") { |s, p| s.gsub(p) { " " * p.size } }
         w.to_enum(:scan, words).map { Regexp.last_match }.each do |m|
           next if m.begin(1) >= cur.size
-          k = m[2].downcase.sub("subagents", "agents").sub(/\A(?:python 3 )?(?:hook )?scripts\z/, "hook scripts")
-          puts "#{f}:#{i}:#{value[m[1]]} #{k}"
+          puts "#{f}:#{i}:#{value[m[1]]} #{kind[m[2], m[3]]}"
         end
       end
       l.scan(/^\| (Brain skills|Agents|Output styles|Hooks) \| ([0-9]+)\b|<td>(Brain skills|Agents|Output styles|Hooks)<\/td><td>([0-9]+)\b/) do |a, n, b, m|
@@ -607,7 +623,7 @@ done
 # The hooks matrix job in check.yml lists its tests by hand; a test in neither that list nor this one (the tests the
 # check job alone runs, with the tools or the minutes the matrix legs lack) would never run on macOS or Python 3.8.
 matrix=$(sed -n '/^ *for t in /,/; do$/p' .github/workflows/check.yml | sed 's/^ *for t in //; s/; do$//; s/\\//g' | tr -s ' \n' '  ')
-check_only=" audit-workflow brain-skill-searches check check-agents check-budget check-eval-graders check-hooks check-imports check-release check-shard check-site check-skill-refs check-swallow conventions-probes docs-sync-residue eval-mutate eval-summary git-env instruction-review-probes no-ai-attribution og-render project-baseline-probes site-analytics site-page "
+check_only=" audit-workflow brain-skill-searches check check-agents check-budget check-eval-graders check-hooks check-imports check-release check-shard check-site check-skill-refs check-swallow conventions-probes docs-sync-residue eval-gh-stub eval-mutate eval-summary git-env instruction-review-probes no-ai-attribution og-render project-baseline-probes site-analytics site-page "
 for t in tests/*.test.sh; do
   [ -e "$t" ] || continue
   name=${t#tests/}; name=${name%.test.sh}
@@ -626,14 +642,21 @@ if awk -v h="## [$version]" 'index($0, h) == 1 { f = 1 } END { exit (f ? 0 : 1) 
     { [ -s "$summary" ] && jq -e --arg v "$version" '.version == $v and (.cases | type == "object" and length > 0
         and all(.[]; .with | type == "number"))' "$summary" >/dev/null; } ||
       fail eval-history "$summary" "not a summary of $version with at least one case and a numeric with-plugin score in each; write it with scripts/eval-summary.py"
-    # Compared with the newest earlier release that kept one; a comparison that fails, or cannot run, is printed, and
-    # accepted only by a recorded `override: <reason>` line.
+    # Compared with the newest earlier release that kept one; a comparison that does not pass is printed. A recorded
+    # `override: <reason>` line accepts exit 1, a fall that was read, for the runs its `runs:` line names; a comparison
+    # that cannot run (exit 2) is accepted by nothing.
     for v in $(awk -v h="## [$version]" 'index($0, h) == 1 { f = 1; next } f && /^## \[[0-9]/ { sub(/^## \[/, ""); sub(/\].*/, ""); print }' CHANGELOG.md); do
       [ -f "eval-history/$v.json" ] || continue
-      if ! compared=$(python3 -I scripts/eval-summary.py --diff "eval-history/$v.json" "$summary" 2>&1); then
+      rc=0
+      compared=$(python3 -I scripts/eval-summary.py --diff "eval-history/$v.json" "$summary" 2>&1) || rc=$?
+      if [ "$rc" -ne 0 ]; then
         echo "$compared" >&2
-        grep -qsE '^override: [^[:space:]]' "eval-history/$version.override" ||
-          fail eval-history "eval-history/$version.override" "eval-summary.py --diff against $v did not pass (above); run the cases again, or record a line \"override: <reason>\" there"
+        [ "$rc" -eq 1 ] ||
+          fail eval-history "$summary" "eval-summary.py --diff against $v could not compare (exit $rc, above); an override does not excuse it"
+        runs=$(jq -r '.runs | if type == "array" then join(" ") else "" end' "$summary")
+        { grep -qsE '^override: [^[:space:]]' "eval-history/$version.override" && [ -n "$runs" ] &&
+          grep -qsxF -e "runs: $runs" "eval-history/$version.override"; } ||
+          fail eval-history "eval-history/$version.override" "eval-summary.py --diff against $v did not pass (above); run the cases again, or record there a line \"override: <reason>\" and the line \"runs: $runs\""
       fi
       break
     done
@@ -652,11 +675,12 @@ fi
 # D10, the per-session budget.
 budget=$(python3 scripts/check-budget.py . 2>&1) || { echo "$budget" >&2; fail size plugin "a SessionStart output or an agent description is over its cap above"; }
 echo "$budget" >&2
-# README.md and its site page publish the figure by hand (with thousands commas); the Counts stage skips such numbers.
+# README.md, its site page and the landing page publish the figure by hand (with thousands commas); the Counts stage
+# skips such numbers.
 published=$(printf '%s\n' "$budget" | sed -n 's/^budget: a session loads at most \([0-9]*\) characters, about \([0-9]*\) tokens.*/\1 \2/p' |
   sed -E -e :a -e 's/([0-9])([0-9]{3})( |,|$)/\1,\2\3/;ta' | sed 's/^\([0-9,]*\) \([0-9,]*\)$/at most \1 characters (about \2 tokens)/')
 [ -n "$published" ] || fail budget-figure scripts/check-budget.py "prints no session total"
-for f in README.md site/docs/readme.html; do
+for f in README.md site/docs/readme.html site/index.html; do
   grep -qF "$published" "$f" || fail budget-figure "$f" "the always-on cost differs from scripts/check-budget.py's figure: expected \"$published\""
 done
 
@@ -798,6 +822,16 @@ files 'site/*.html' 'site/*.js' | ruby -e '
     (pages - [p]).each { |o| errs << "site: #{o}: names #{src}, which belongs to #{p}" }
   end
   Dir.glob("site/docs/**/*.html").each { |f| errs << "site: site/assets/site.js: #{f} is missing from NAV" unless nav.include?(f.delete_prefix("site/")) }
+  menu = File.file?("site/assets/site.js") ? File.read("site/assets/site.js").scan(/\[\x27([^\x27]+\.html)\x27, \x27([^\x27]+)\x27\]/) : []
+  menu.each_with_index do |(page, _), k|
+    next unless File.file?("site/#{page}")
+    foot = File.read("site/#{page}")[%r{<nav class="doc-foot" aria-label="Pagination">.*?</nav>}m]
+    next unless foot
+    links = foot.scan(/<a href="([^"]+)">([^<]*)<\/a>/).map { |h, t| [File.expand_path(h, File.dirname("site/#{page}")).delete_prefix("#{Dir.pwd}/"), t] }
+    near = [k - 1, k + 1].select { |j| j >= 0 && j < menu.size }.map { |j| ["site/#{menu[j][0]}", menu[j][1]] }
+    next if links == near
+    errs << "site: site/#{page}: pagination differs from the menu in site/assets/site.js; it should link #{near.map { |h, t| "#{t} (#{h})" }.join(" and ")}"
+  end
   sitemap = File.file?("site/sitemap.xml") ? File.read("site/sitemap.xml").scan(%r{<loc>([^<]+)</loc>}).flatten : []
   (locs - sitemap).each { |u| errs << "site: site/sitemap.xml: missing #{u}" }
   (sitemap - locs).each { |u| errs << "site: site/sitemap.xml: #{u} is not a page" }

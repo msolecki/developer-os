@@ -13,6 +13,9 @@ examples; your text will differ.
 
 ## Install
 
+Before you install: Claude Code on macOS, Linux or WSL (not native Windows), Python 3.8 or later on `PATH`, and git.
+The other tools some skills use are in [README, Requirements](../README.md#requirements).
+
 In Claude Code, run the two commands one at a time:
 
 ```
@@ -163,7 +166,7 @@ it, and a session-start notice counts the notes that expire within 7 days. A pro
 | brain-search no longer finds a note you captured | The note stayed in `_inbox/` past its `expires:` date | Ask for `brain-review` and promote it, or ask brain-search for expired notes |
 | A brain skill's search fails | `rg` is missing | Install ripgrep |
 | `brain-setup` shows a settings key to add by hand | `jq` is missing | Install jq, or add the key yourself |
-| `fix-pr`, `pr-cycle` or `merge-when-green` cannot reach the pull request | `gh` is missing or not logged in | Install the GitHub CLI and run `gh auth login` in your terminal |
+| `fix-pr`, `pr-cycle` or `merge-when-green` cannot reach the pull request, or `open-pr` stops after the push | `gh` is missing or not logged in | Install the GitHub CLI and run `gh auth login` in your terminal |
 | An output style does not apply | `"outputStyle"` names it without the plugin prefix | Use `"developer-os:architect"`, not `"architect"` |
 | A new release does not arrive | Auto-update is off for this marketplace | `claude plugin update developer-os@developer-os`, then restart Claude Code |
 | The template `cp` finds no such directory | Your config lives under `CLAUDE_CONFIG_DIR`, not `~/.claude` | Use the command exactly as shown above, with `${CLAUDE_CONFIG_DIR:-$HOME/.claude}` |

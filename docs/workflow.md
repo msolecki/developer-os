@@ -172,6 +172,8 @@ tags: []
 summary: "<one sentence>"
 sources: []  # optional, compiled notes only
 verified: YYYY-MM-DD  # optional, the day the text was last confirmed, against its refs files when it has any
+refs: ["<project slug>:<repo-relative path>"]  # optional, the repository files the claims rest on
+expires: YYYY-MM-DD  # optional, inbox notes only: the last day an unreviewed note is answered from
 compiled: YYYY-MM-DD  # compiled notes only
 ---
 ```
@@ -277,7 +279,9 @@ not updated in 180 days), `_inbox/` notes older than 7 days, notes whose folder 
 disagree, broken links, duplicates, rules restated across several notes, notes without a summary,
 and superseded notes whose `superseded_by` is missing, points nowhere or loops. It proposes changes
 and applies them only after you approve. A stale note gets re-read, with the files its `refs` name, and then updated, archived, or confirmed by
-setting `verified` (and `updated`) to today. A metadata-only fix leaves `updated` as it is in a note that has
+setting `verified` (and `updated`) to today. It also lists an active note updated after the day it was verified,
+for example by an approved addition, which session starts mark `[changed since verified]`; confirming it sets
+`verified` to today, with `refs` only once you confirm its claims against those files. A metadata-only fix leaves `updated` as it is in a note that has
 `verified`, so the session list does not mark it changed since verified. Before either raises `updated` on a note
 tagged `compiled` without a `compiled:` date, the old date goes there, so a newer source is still reported.
 
@@ -490,7 +494,7 @@ What the hooks read and write on their own, without a skill being called (detail
 | core rules (`cat`) | `plugin/rules/core.md` | - | - | Disable the plugin |
 | parallel-rules | `git worktree list`, `plugin/rules/parallel.md` | - | - | `DEVELOPER_OS_PARALLEL_RULES=off` |
 | state-card | git state, the newest plan, `docs/plans/.devos-state.md` | A compaction counter per session | 7 days | Disable the plugin |
-| notices | `plugin.json`, the vault path from user-level config, the first 2 KB of `_inbox/` notes, the end of `_reports/garden-log.md` | Version and date markers | Until uninstall | `DEVELOPER_OS_NOTICES=off` |
+| notices | `plugin.json`, the vault path from user-level config, the first 64 KB of `_inbox/` notes, the end of `_reports/garden-log.md` | Version and date markers | Until uninstall | `DEVELOPER_OS_NOTICES=off` |
 | brain-index | `_Context.md` at the git root (or the main checkout's), the vault path from user-level config, the first 4 KB of each vault note | - | - | `DEVELOPER_OS_BRAIN_INDEX=off` |
 | subagent-rules | The subagent's `agent_type`, its agent file's `tools:` line, `plugin/rules/delegate.md` | - | - | `DEVELOPER_OS_DELEGATE_RULES=off` |
 | guard | The tool call, a project's `.claude/developer-os-guard.json`, the user-level quiet file, `git worktree list`, `git check-ignore`, `git ls-files` (a regenerable directory's tracked files), `git config` and `git for-each-ref` (where a push without a refspec goes), the vault path | An ask log: time, reason, rule, tool and a hashed session id, never the command; a crash log: time, hook, exception class and line | At most 2 MiB and 128 KiB, until uninstall | `DEVELOPER_OS_GUARD_LOG=off` stops both logs only |
@@ -549,9 +553,7 @@ Claude Code ships commands that overlap with some developer-os skills. The names
 | `/batch` | Splits a change into units, one background subagent per unit in its own worktree, each opening a PR | parallel-lanes | You want a `Check` each lane must pass before it is merged, one local integration branch instead of a PR per unit, and a budget you name per lane |
 | Background sessions (`claude --bg`, `claude agents`) | Sessions that keep running without a terminal, each in its own worktree before it edits files | parallel-lanes | You want the same: the per-lane `Check`, the local integration and the per-lane budget |
 | `/recap` | One-line summary of the session | session-retro | You want git state, cleanup, the status block, and lessons routed to the vault or the instructions |
-| `/insights` | HTML report on recent sessions | skill-usage | You want call counts for your own skills and keep/merge/remove suggestions |
 | `/goal` | Keeps working across turns until a condition holds | implement-backlog | The work is a backlog of evidence-backed items with per-item checks, worktrees and review |
-| `/skill-doctor` | Context cost and usage of every skill | skill-usage | You want a keep/merge/remove verdict per skill; use `/skill-doctor` for the context cost |
 | `/init` | Writes a `CLAUDE.md` from the codebase | project-init | You want the repository checked against the baseline, the docs standard, its instructions and the conventions, with one approval for every change |
 | `/doctor`, `/doctor prompt-audit` | `/doctor` checks the installation and settings; `prompt-audit` looks for outdated or conflicting text in `CLAUDE.md`, `AGENTS.md`, rules and skills and proposes edits | instruction-review | You want an evidence-backed diff or a line-by-line prune of a project's instruction file |
 
