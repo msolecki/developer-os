@@ -145,9 +145,10 @@ expect "the merged section leaves out the default, integration and protected bra
   staging
 # merged into origin/development
 + merged-one" "$(merged)"
-for b in master develop dev; do
-  expect "a merged $b stays protected" "0" "$(merged | grep -c "^  $b\$")"
-done
+offered() { merged | grep -c "^  $1\$"; }
+expect "a merged master stays protected" "0" "$(offered master)"
+expect "a merged develop stays protected" "0" "$(offered develop)"
+expect "a merged dev stays protected" "0" "$(offered dev)"
 printf 'Integration branch: `ghost`\n' > "$W/AGENTS.md"
 expect "a named integration branch absent from origin is left out too" "  feat-done
   staging
