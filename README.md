@@ -82,8 +82,9 @@ first search and a first capture.
 - ripgrep (`rg`): the brain skills, project-baseline, project-init, docs-sync, bug-triage and fix-pr search with it.
 - `jq`: brain-setup and brain-import-memory edit `settings.json` with it (brain-setup also merges `types.json`);
   without it, they show the key to add by hand. session-retro's feedback step reads `plugin.json` with it.
-- GitHub CLI (`gh`), logged in with `gh auth login`: for fix-pr, pr-cycle, merge-when-green and the open-PR
-  check in session-retro; merge-when-green needs gh 2.50 or later (`gh pr checks --json`).
+- GitHub CLI (`gh`), logged in with `gh auth login`: for open-pr, fix-pr, pr-cycle, merge-when-green and the open-PR
+  check in session-retro; without it open-pr stops after the push and gives the compare URL. merge-when-green needs
+  gh 2.50 or later (`gh pr checks --json`).
 - git 2.38 or later: the conflict preview uses `git merge-tree --write-tree`.
 - The `claude` command on `PATH`, 2.1.353 or later (the release CI tests the plugin on): parallel-lanes starts
   each lane with it.
@@ -125,7 +126,10 @@ Stack preferences with your own defaults there too.
 
 The guard matches command text, so it decides only what needs your confirmation; quoting, aliases or a
 script can get past it. It is not a security boundary: for that, use Claude Code's permission rules and
-its sandbox (`/sandbox`). Inside the seven read-only agents a Bash call also asks before it writes, posts to
+its sandbox (`/sandbox`). One known gap: Claude Code runs the commit and push of its built-in `/ship` itself, and
+`PreToolUse` hooks [do not run for them](https://code.claude.com/docs/en/ship-command#permission-rules-and-hooks-that-apply-to-ship-and-steward),
+so the guard never sees them; a deny rule such as `Bash(git push *)` makes `/ship` leave that step to you.
+Inside the seven read-only agents a Bash call also asks before it writes, posts to
 GitHub or sends data out (gh comments, reviews and gists, `gh api` writes or GraphQL mutations, curl bodies or
 uploads, nc, scp, rsync, ssh); docs-writer, implementer and qa-expert ask before they post or send the same way,
 before a git write (implementer may `git add` explicit paths and `git commit` without `-a`), `gh pr checkout` or a
@@ -170,11 +174,10 @@ yourself from the installed plugin (`-n` skips files the project already has, so
 cp -Rn "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/developer-os/plugin/project-template/." /path/to/project/
 ```
 
-Then run the docs-sync skill: it reports what the copy left unfilled (placeholders, the `EXAMPLE-01` backlog
-item) as residue. Without the copy, docs-sync proposes the missing files one by one.
-
-They include a `docs/` skeleton; run the docs-sync skill to fill and check it. The
-full setup, with Obsidian settings and a first test, is in [docs/workflow.md](docs/workflow.md#setup-in-5-minutes).
+The copy includes a `docs/` skeleton. Then run the docs-sync skill to fill and check it: it reports what the copy
+left unfilled (placeholders, the `EXAMPLE-01` backlog item) as residue. Without the copy, docs-sync proposes the
+missing files one by one. The full setup, with Obsidian settings and a first test, is in
+[docs/workflow.md](docs/workflow.md#setup-in-5-minutes).
 
 ## Versus the built-in commands
 

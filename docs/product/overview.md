@@ -32,11 +32,13 @@ second of them optional:
    reads and writes it with its own file tools. The user approves everything that becomes knowledge.
 
 The plugin is Markdown and JSON plus ten Python 3 hook scripts (standard library only). There is no server, database,
-stored index, binary or network call in the plugin's hooks. Seven skill scripts start other programs, only on your behalf: `git` in brain-capture,
-brain-garden, docs-sync, session-retro and parallel-lanes, `gh auth status` (which asks GitHub whether the login
-works) and version checks in setup-check, the `claude -p` lanes you approved in parallel-lanes, and `git ls-files`
-and the screened backlog `Check`s (`sh -c`) in audit-to-backlog's `run_checks.py`, used by its Workflow variant only;
-a script a `Check` runs must be tracked and named with `--read`.
+stored index, binary or network call in the plugin's hooks. Nine skill scripts start other programs, only on your behalf:
+`git` in brain-capture, brain-garden, docs-sync, session-retro, implement-backlog (two scripts) and parallel-lanes;
+`gh auth status` (which asks GitHub whether the login works) and version checks in setup-check; in parallel-lanes also
+the `claude -p` lanes you approved (through `sh`), each lane's check and the repository's `pre-commit` hook at
+integrate, `caffeinate` on macOS, `ps` and `lsof`; and `git ls-files` and the screened backlog `Check`s (`sh -c`) in
+audit-to-backlog's `run_checks.py`, used by its Workflow variant only; a script a `Check` runs must be tracked and
+named with `--read`.
 
 ## Who it is for
 

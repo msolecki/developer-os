@@ -1540,7 +1540,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Decision:** pull requests target `development`. `main` changes only by a release: a pull request from
   `development` to `main`, merged with a merge commit, never squash or rebase. `main` stays the GitHub default branch,
   so `/plugin marketplace add` reads the released `marketplace.json` while `development` already pins the next tag.
-  Both branch rulesets allow merge commits; feature pull requests into `development` are still squashed. A fix that
+  Both branch rulesets allow merge commits, and feature pull requests into `development` are merged with one too
+  (amended 2026-12-20, below). A fix that
   must land on `main` first goes back to `development` at once through a pull request merged with a merge commit.
   CI runs on pushes to both branches, and Dependabot targets `development`. D39's tag-pinned install stays.
 - **Why:** under D39 pull requests still landed on `development` (#192–#196) and never reached `main`, and the
@@ -1551,8 +1552,8 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
 - **Alternatives:** keep D39's single branch (rejected by the user: `main` holds only released versions); make `development` the GitHub default branch (rejected: a fresh install would read a
   `marketplace.json` that pins a tag not yet pushed).
 - **Amended 2026-12-20:** feature pull requests into `development` are merged with a merge commit too, not squashed
-  (user decision): #229 and #232 to #236 were, and it is merge-when-green's default. The decision's "still squashed" no
-  longer holds; a release into `main` stays a merge commit, never squash or rebase.
+  (user decision): #229 and #232 to #236 were, and it is merge-when-green's default. The decision first said they were
+  squashed; a release into `main` stays a merge commit, never squash or rebase.
 - **Amended 2026-12-30 (DOCS-15):** the Why above said a release merged with a merge commit keeps `main` an ancestor of
   the next release's head. It does not: the release's merge commit exists on `main` only, so from the first release on
   `main` holds commits `development` does not. What the merge commit keeps is a shared history, with the previous

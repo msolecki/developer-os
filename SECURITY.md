@@ -28,7 +28,7 @@ Never include the content of a vault or a secret. Describe it instead.
   `git worktree list` in the working directory and prints `plugin/rules/parallel.md` when there is more than one worktree, and, after a
   compaction, resume or fork, `state-card.py`, which prints the git branch, newest plan, `docs/plans/.devos-state.md` and worktrees of the
   working directory, and on a new session `notices.py`, which reads the plugin version, the `Brain vault:`
-  line of the user-level `CLAUDE.md`, the first 2 KB of `_inbox/` notes and the last line of
+  line of the user-level `CLAUDE.md`, the first 64 KB of `_inbox/` notes and the last line of
   `_reports/garden-log.md`, and shows counts and dates, never note names, and on a new session, `/clear` or a compaction
   `brain-index.py`, which reads the `Vault project slug:` line of the repository's `_Context.md` and the first
   4 KB of each vault note and gives the agent the paths and summaries of that project's notes (a cloned

@@ -152,8 +152,11 @@ fails the job when the total is below `fail_under` in `scripts/coveragerc`; ever
 `.github/dependabot.yml` proposes weekly updates of the SHA-pinned actions, each release at least 7 days old, as pull requests to `development`. `target-branch` applies to those version updates only: a Dependabot security update
 always targets the default branch, `main`, which takes only releases (D42), so retarget such a pull request to
 `development` (`gh pr edit <n> --base development`) before it is merged, and let it reach `main` with the next release.
-Dependabot does not read the agnix, gitleaks, ripgrep, actionlint, zizmor and claude-code versions in the run steps, nor
-the skill-scanner, pip-audit and coverage locks: bump them by hand (a tarball together with its SHA-256), and
+Security updates are off in the repository settings (checked 2026-12-31), so none is opened until they are turned on;
+alerts are on.
+Dependabot's version updates do not cover the agnix, gitleaks, ripgrep, actionlint and zizmor versions in the run
+steps, the claude-code pin in `scripts/claude-code/`, nor the skill-scanner, pip-audit and coverage locks (GitHub's
+dependency graph does list the packages in the locks): bump them by hand (a tarball together with its SHA-256), and
 the claude-code one together with `claude_code` in `.agnix.toml` (the Tool versions stage).
 
 `.github/workflows/release.yml` runs on a pushed `v*` tag. It checks that the tag, both manifests, the marketplace
@@ -526,7 +529,8 @@ before any `cd` and any git command), calls `assert_eq NAME WANT GOT` through a 
 The tests with another contract load it too, for the git variables it drops, and keep their own helper: `tests/guard.test.sh`, `tests/lanes.test.sh`,
 `tests/project-baseline-probes.test.sh` and `tests/instruction-review-probes.test.sh` (a `fails` counter, another
 argument order or output stream), `tests/site-page.test.sh` (it greps a file), `tests/conventions-probes.test.sh` and the
-`expect` of the `check-*` tests (they run a command and compare its pass or fail), and `tests/hooks-wiring.test.sh`,
+`expect` of the `check-*` tests (they run a command and compare its pass or fail; `tests/check-shard.test.sh`
+defines none), and `tests/hooks-wiring.test.sh`,
 `tests/audit-workflow.test.sh` and `tests/site-analytics.test.sh` (their assertions are Python and Node).
 After changing a hook, run its test from the repository root, for example `sh tests/guard.test.sh`,
 and add a fixture for the case you changed.

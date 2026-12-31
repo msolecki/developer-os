@@ -494,7 +494,7 @@ What the hooks read and write on their own, without a skill being called (detail
 | core rules (`cat`) | `plugin/rules/core.md` | - | - | Disable the plugin |
 | parallel-rules | `git worktree list`, `plugin/rules/parallel.md` | - | - | `DEVELOPER_OS_PARALLEL_RULES=off` |
 | state-card | git state, the newest plan, `docs/plans/.devos-state.md` | A compaction counter per session | 7 days | Disable the plugin |
-| notices | `plugin.json`, the vault path from user-level config, the first 2 KB of `_inbox/` notes, the end of `_reports/garden-log.md` | Version and date markers | Until uninstall | `DEVELOPER_OS_NOTICES=off` |
+| notices | `plugin.json`, the vault path from user-level config, the first 64 KB of `_inbox/` notes, the end of `_reports/garden-log.md` | Version and date markers | Until uninstall | `DEVELOPER_OS_NOTICES=off` |
 | brain-index | `_Context.md` at the git root (or the main checkout's), the vault path from user-level config, the first 4 KB of each vault note | - | - | `DEVELOPER_OS_BRAIN_INDEX=off` |
 | subagent-rules | The subagent's `agent_type`, its agent file's `tools:` line, `plugin/rules/delegate.md` | - | - | `DEVELOPER_OS_DELEGATE_RULES=off` |
 | guard | The tool call, a project's `.claude/developer-os-guard.json`, the user-level quiet file, `git worktree list`, `git check-ignore`, `git ls-files` (a regenerable directory's tracked files), `git config` and `git for-each-ref` (where a push without a refspec goes), the vault path | An ask log: time, reason, rule, tool and a hashed session id, never the command; a crash log: time, hook, exception class and line | At most 2 MiB and 128 KiB, until uninstall | `DEVELOPER_OS_GUARD_LOG=off` stops both logs only |

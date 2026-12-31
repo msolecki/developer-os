@@ -91,7 +91,7 @@ jobs:
           "$venv/bin/pip" install --retries=5 --require-hashes --only-binary :all: --no-deps -r scripts/skill-scanner-requirements.txt
           ln -s "$venv/bin/skill-scanner" "$RUNNER_TEMP/dos-tools/skill-scanner"
           skill-scanner --version
-      # pip-audit: known-vulnerability scan of the hash-pinned locks in scripts/, which Dependabot does not read.
+      # pip-audit: known-vulnerability scan of the hash-pinned locks in scripts/, which no Dependabot entry bumps.
       # Installed like skill-scanner (own virtual environment, hashes, wheels only) from scripts/pip-audit-requirements.txt.
       # --disable-pip audits the locked versions as listed, without installing them; it needs --require-hashes (or
       # --no-deps). One run per lock: pip-audit refuses a package listed at two versions (rich is, in two locks). A
