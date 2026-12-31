@@ -2,7 +2,7 @@
 
 For a lane cut off by a usage limit, a crash, `--max-turns`, its budget or **Stop**: its process has finished and its report is missing or starts with `CONTINUING`, whatever its `EXIT` line says. A `DONE` report is final and is never resumed. A `BLOCKED` or `REVIEW` lane is resumed only after the user has dealt with what it reported (the secret is set, the question answered): Status does not list it as resumable, so offer it only when the user asks to continue it, show its report, and pass `--unblocked`.
 
-In a repository that is not trusted ([integrate.md](integrate.md) step 1 says how to read that), first run `lanes.py programs "<repository root>"`: when it names a program the user has not said yes to in this session, show every line and stop for a yes before any other git command.
+In a repository that is not trusted ([integrate.md](integrate.md) step 1 says how to read that), first run `lanes.py programs "<repository root>"`: when it prints a line (a program, an include or a nested repository) the user has not said yes to in this session, show every line and stop for a yes before any other git command. On any other failure, stop too.
 
 Show the lane's Status row, its ⚠ line and the command below, then ask: **Resume <lane>? A: yes  C: no.** The question says that the resumed run is started with the lane's `budget_usd` again, so it may spend up to that on top of what the Cost column shows. Run only after A:
 

@@ -655,9 +655,13 @@ backlog items, and backlog bullets that link a plan, go to implement-backlog. Be
 lockfile belong to no lane), a budget in USD you name for each lane (there is no default), and a
 git-ignored run directory and `.worktrees/`. Before the first worktree the skill decides trust (your own project gets no
 new question) and keeps it on the `Trust:` line of its state section; a missing line, or one in a state file git tracks,
-counts as not trusted. In a repository that is not trusted it first runs `lanes.py programs`, which names each program
-the repository's own git config defines (hook, filter, merge driver, fsmonitor, diff, gpg), and stops for your yes when
-there is one, asking again at resume and integrate for a program you have not approved in that session; it adds
+counts as not trusted. In a repository that is not trusted it first runs `lanes.py programs`, which names the programs
+it finds in the repository's own git config (hook, filter, merge and diff driver, fsmonitor, gpg, ssh, pager, editor,
+credential and remote helper, trailer command, `!` alias, `ext::` url, `protocol.*.allow`), every `include.path` and
+`includeIf.*.path`, whose file may apply only in a lane's worktree, and each nested repository (a gitlink directory with
+its own `.git`); the list is best-effort. It stops for your yes when there is one, asking again at status, resume,
+integrate and clean for one you have not approved in that session. In any repository it shows a missing check script and
+asks before it commits one, on a new branch when yours is protected. In one that is not trusted it adds
 worktrees with `core.hooksPath` and lazy fetches off and runs no
 worktree script of the project, its integration plan also names the full suite and the regeneration command, its commits
 in `_integrate` run no hook, and every integration review round gets the `Untrusted repository` line. The skill writes `lanes.json` (the root, the base commit,
@@ -688,7 +692,7 @@ subdirectory, could point git at a config of its own. In a repository that is no
 starts no configured MCP server, your own included, and its git fetches no missing object; in a trusted one `claude -p`
 runs the project's hooks and `.mcp.json` servers without a trust dialog. `lanes.py`
 refuses a `lanes.json` with an unknown key, a budget or turn cap that is not a finite number, a `model`
-that is not an alias or model id, a `fast_check` or `check` holding a parenthesis, a comma, a control character or a shell operator (`&&`, `||`, `|`, `;`, `&`, `<`, `>`), a `check` that starts with a variable assignment, holds an unquoted glob or names a path the lane owns, a `fast_check`, `check` or `allow` entry that runs git, a `fast_check` or `allow` entry that
+that is not an alias or model id, a `fast_check` or `check` holding a parenthesis, a comma, a control character or a shell operator (`&&`, `||`, `|`, `;`, `&`, `<`, `>`), a `check` that starts with a variable assignment, holds an unquoted `*` or `?` (a quoted glob passes) or names a path the lane owns, a `fast_check`, `check` or `allow` entry that runs git, a `fast_check` or `allow` entry that
 opens any command (a bare `Bash`, a shell, a wrapper or an interpreter with no script after it, a package runner such as `pnpm exec`, `uv run`, `poetry run`, `bundle exec` or `mise x` with nothing or a shell or code flag after it, a package runner with only options and their values, such as `npm -w web` or `pnpm -r`, a build tool with no target (`make`, `just`, `go`, `cargo`, `gradle`, `mvn`, `docker`, `podman`, `go run`, `docker run`, `docker container run`, `npm run`, `npm run -w web`; only options that run no file of their own may come before the target, as in `mvn -B verify` or `make -C api test`; a named target still takes further arguments, so it is no sandbox), a `*` in any word; `check` is exempt from this rule, because integrate runs it and no lane is granted it, and `resume` and `integrate` do not apply it to a run already launched, except that they still refuse a command prefix that is empty or only `*`), an `allow` entry that
 is not one tool rule, or a file rule with an absolute, `~` or `..` path; its prompt allows only the lane's
 paths and commits in the worktree, and its report's first line is exactly one status (`DONE`, `REVIEW` or `BLOCKED`, which are final, or `CONTINUING`; `DONE (with notes)` counts as none, and the status table says so) and lists what is not
@@ -699,7 +703,7 @@ line, the lane's commits, any changed file outside its owned paths, and a `LANES
 prompt whose hash differs from the one recorded at launch; it flags a lane with no worktree at its path. `lanes.py` runs git only in the checkout that holds the run
 directory (a `lanes.json` whose `root` names another directory is refused before any git call), with `core.fsmonitor` and
 hooks off and no bare-repository discovery (`safe.bareRepository=explicit`), so a bare repository a cloned project
-carries names no program for it to run; it hashes the launch files with `--no-filters`. It starts every lane with `core.hooksPath` forced to `/dev/null` through `GIT_CONFIG_*` (so its allowed
+carries names no program for it to run; it hashes the launch files with `--no-filters`. It starts every lane with `core.fsmonitor` forced to `false` and `core.hooksPath` to `/dev/null` through `GIT_CONFIG_*` (so its allowed
 `git commit` runs no hook a lane wrote; the lane still runs the fast check itself; at integrate, before a lane merges,
 `lanes.py` runs the project's own `pre-commit` hook (a relative `core.hooksPath` is looked up in `root` first, then in
 the main checkout when `root` has no executable one; a `note:` line names the file, or says that a set path holds none;

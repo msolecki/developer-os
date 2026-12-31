@@ -240,13 +240,17 @@ def shell_operator(command):
 
 
 def needs_shell(command):
-    """Why a check cannot run without a shell although it is one command, or None: an assignment before the program, or a
-    glob outside quotes, which reaches the program as it is written."""
+    """Why a check cannot run without a shell although it is one command, with the way out, or None: an assignment before
+    the program, or a `*` or `?` outside quotes, which reaches the program as it is written. A `[` is no glob here: it is
+    the test command (`[ -f x ]`) or part of a file name (`app/[id]/page.tsx`)."""
     if "=" in shlex.split(command)[0]:
-        return "starts with a variable assignment"
+        return "starts with a variable assignment, and it runs without a shell; put the command in a script"
     # What a shell reads literally: an escaped character, a single-quoted and a double-quoted string.
     bare = re.sub(r"\\.|'[^']*'|\"(?:[^\"\\]|\\.)*\"", "", command)
-    return "holds an unquoted glob" if re.search(r"[*?\[]", bare) else None
+    if re.search(r"[*?]", bare):
+        return ("holds an unquoted glob, and it runs without a shell; quote the glob when the program expands it itself, or"
+                " put the command in a script")
+    return None
 
 
 def command_problems(name, key, command, screen=True):
@@ -268,7 +272,7 @@ def command_problems(name, key, command, screen=True):
         return ["%s: fast_check holds the shell operator %s, which would let the Bash rule cover a second command; "
                 "put the commands in a script and allow it as `sh <script>`" % (name, shell_operator(command))]
     if key == "check" and screen and needs_shell(command):
-        return ["%s: check %s, and it runs without a shell; put the command in a script" % (name, needs_shell(command))]
+        return ["%s: check %s" % (name, needs_shell(command))]
     if key != "check" and not screen and every_command(command):
         return ["%s: %s allows every Bash command; name a command" % (name, key)]
     if key != "check" and screen and opens_any_command(command):

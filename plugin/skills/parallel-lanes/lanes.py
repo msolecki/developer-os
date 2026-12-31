@@ -213,17 +213,19 @@ def lane_args(cfg, lane):
 
 
 def lane_env(trusted):
-    """The lane's environment with core.hooksPath forced to /dev/null: its allowed `git commit` runs no hook a lane wrote.
-    The lane still runs the project's fast check itself; only git's hooks are off, and in a repository that is not trusted
-    the fetch of a missing object."""
+    """The lane's environment with core.hooksPath forced to /dev/null and core.fsmonitor to false: its allowed `git commit`
+    and `git status` run no hook or monitor a config names. The lane still runs the project's fast check itself; only
+    git's hooks and monitor are off, and in a repository that is not trusted the fetch of a missing object."""
     env = dict(os.environ) if trusted else no_fetch_env()
     try:
         n = max(int(env.get("GIT_CONFIG_COUNT", "0")), 0)
     except ValueError:
         n = 0  # a malformed count is git's error to report; ours starts a fresh list
-    env["GIT_CONFIG_COUNT"] = str(n + 1)
-    env["GIT_CONFIG_KEY_%d" % n] = "core.hooksPath"
-    env["GIT_CONFIG_VALUE_%d" % n] = "/dev/null"
+    forced = (("core.hooksPath", "/dev/null"), ("core.fsmonitor", "false"))
+    env["GIT_CONFIG_COUNT"] = str(n + len(forced))
+    for i, (key, value) in enumerate(forced, n):
+        env["GIT_CONFIG_KEY_%d" % i] = key
+        env["GIT_CONFIG_VALUE_%d" % i] = value
     return env
 
 
@@ -645,14 +647,36 @@ def one_line(text, limit):
     return text if len(text) <= limit else text[:limit - 1] + "…"
 
 
-# Config keys whose value git starts as a program on status, add, commit, diff, merge or `worktree add`.
-PROGRAM_KEYS = re.compile(r"hook\..*\.command|filter\..*\.(clean|smudge|process)|merge\..*\.driver|core\.fsmonitor"
-                          r"|diff\.external|diff\..*\.(command|textconv)|gpg\.(.*\.)?program", re.S)
+# Config keys whose value git starts as a program, as git prints them (section and last part in lower case). Best-effort.
+PROGRAM_KEYS = re.compile(r"hook\..*\.command|filter\..*\.(clean|smudge|process)|merge\..*\.driver"
+                          r"|core\.(fsmonitor|sshcommand|gitproxy|pager|editor|askpass)|sequence\.editor|pager\..*"
+                          # protocol.*.allow starts nothing itself: it lets git use the ext:: transport again
+                          r"|trailer\..*\.(command|cmd)|protocol\.(.*\.)?allow"
+                          r"|diff\.external|diff\..*\.(command|textconv)|gpg\.(.*\.)?program|gpg\.ssh\.defaultkeycommand"
+                          r"|credential\.(.*\.)?helper|remote\..*\.(uploadpack|receivepack|vcs)", re.S)
+# An included file can hold any of them, and one whose condition fails here (`gitdir:**/.git/worktrees/**`) is not listed.
+INCLUDE_KEYS = re.compile(r"include\.path|includeif\..*\.path", re.S)
+# Keys that also take a boolean, which names no program.
+SWITCH_KEYS = re.compile(r"core\.fsmonitor|pager\..*", re.S)
+
+
+def starts_program(key, value):
+    if not value.strip():
+        return False
+    if SWITCH_KEYS.fullmatch(key) and value.lower() in ("true", "false", "yes", "no", "on", "off", "1", "0"):
+        return False
+    if PROGRAM_KEYS.fullmatch(key) or INCLUDE_KEYS.fullmatch(key):
+        return True
+    if value.lstrip().startswith("!"):
+        return key.startswith("alias.") or re.fullmatch(r"submodule\..*\.update", key, re.S) is not None
+    # The ext:: transport runs its address as a command, whichever key holds the url.
+    return value.lstrip().startswith("ext::") or key.startswith("url.ext::")
 
 
 def programs(path):
-    """Names every program the repository's own git config (local and worktree scope) would start, exit 1 when there is
-    one: in a repository that is not trusted the skill stops there for a yes. Reading the config starts none of them."""
+    """Names every program found in the repository's own git config (local and worktree scope), every include there and
+    every nested repository, exit 1 when there is one: in a repository that is not trusted the skill stops there for a
+    yes. Reading the config and the index starts none of them."""
     root = checkout_root(path)
     code, out = git(root, "config", "--list", "--show-scope", "-z")
     parts = out.split("\0")
@@ -665,9 +689,15 @@ def programs(path):
     found = []
     for scope, entry in entries:
         key, _, value = entry.partition("\n")
-        switch = key == "core.fsmonitor" and value.lower() in ("true", "false", "yes", "no", "on", "off", "1", "0")
-        if scope in ("local", "worktree") and PROGRAM_KEYS.fullmatch(key) and value.strip() and not switch:
+        if scope in ("local", "worktree") and starts_program(key, value):
             found.append("%s = %s" % (one_line(key, 200), one_line(value, 2000)))
+    # `git status` here runs git in each gitlink directory that has a .git, and that repository's config is not read above.
+    code, out = git(root, "ls-files", "-s", "-z")
+    if code != 0:
+        fail("cannot read the git index of %s" % root)
+    links = {entry.partition("\t")[2] for entry in out.split("\0") if entry.startswith("160000 ")}
+    found += ["nested repository: %s" % one_line(p, 2000) for p in sorted(links)
+              if os.path.lexists(os.path.join(root, p, ".git"))]
     print("\n".join(found) or "none")
     if found:
         sys.exit(1)
