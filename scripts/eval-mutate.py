@@ -36,7 +36,7 @@ class Refuse(Exception):
 
 
 def parse(argv):
-    opts = {"file": "SKILL.md", "runs": "3", "model": "claude-sonnet-5-5", "judge-model": "claude-opus-5-5",
+    opts = {"file": "SKILL.md", "runs": "3", "model": "claude-sonnet-5-6", "judge-model": "claude-opus-5-6",
             "max-cost-usd": "5", "run": False, "keep": False, "delete": None, "against": None}
     case, k = None, 0
     while k < len(argv):
