@@ -88,8 +88,13 @@ expect "a hook change since the tag without a Hook changes line fails" fail 'has
 printf '# Changelog\n\n## [Unreleased]\n\n## [1.2.0] - 2026-12-01\n\n### Changed\n\n- Hook changes: guard asks on one more verb.\n\n## [0.0.1] - 2026-01-01\n\n- Old.\n' > "$r/CHANGELOG.md"
 expect "a Hook changes line in the section passes" pass "" versions
 g tag -a v1.2.0 -m v1.2.0
+printf 'y\n' > "$r/plugin/hooks/guard.py"
+g add -A
+g -c user.name=t -c user.email=t@t commit -qm "hook after the tag"
 printf '# Changelog\n\n## [Unreleased]\n\n## [1.2.0] - 2026-12-01\n\n- A thing.\n' > "$r/CHANGELOG.md"
 expect "a section already tagged needs no Hook changes line" pass "" versions
+printf '# Changelog\n\n## [Unreleased]\n\n## [1.2.0] - 2026-12-01\n\n## [0.0.1] - 2026-01-01\n\n- Old.\n' > "$r/CHANGELOG.md"
+expect "notes of an empty section fail" fail "section [1.2.0] is empty" notes 1.2.0
 
 # The previous release's tag sits on another branch (a merge commit on main), not reachable from HEAD.
 setup 1.3.0 1.3.0 1.3.0

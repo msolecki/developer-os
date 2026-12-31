@@ -13,7 +13,8 @@ numbered lists with nested items, pipe tables, fenced code, block quotes, inline
 link to a doc becomes its page, to a skill, agent or output style its site page, to any other file its GitHub URL
 on main. Not rendered: mermaid diagrams, raw HTML, ids on table rows, custom classes; edit such pages by hand
 (docs/architecture/overview.md, docs/glossary.md). It refuses, writing nothing, a source with a mermaid diagram or a
-fenced block inside a list item, and an existing page whose <main> holds markup it never writes (svg, style, ...).
+fenced block inside a list item, and an existing page whose <main> holds markup it never writes (svg, style, ...) or
+an id on an element other than a heading, such as a table row's.
 A raw `"` in code is written as &quot;. Check the result with git diff and bash scripts/check.sh.
 """
 import html
@@ -230,6 +231,11 @@ def refuse_unrenderable(src, raw, tmpl):
     if extra:
         raise SystemExit("site-page: the existing page for %s holds <%s> outside the template, which regenerating "
                          "would drop; edit it by hand" % (src, ">, <".join(extra)))
+    # render() writes ids on headings only; a heading's id follows its text, so a renamed one is not a loss to refuse.
+    lost = re.findall(r'<(?!h[1-4]\b|main\b)[a-zA-Z][^<>]*?\sid="([^"]*)"', main.group(0) if main else "")
+    if lost:
+        raise SystemExit("site-page: the existing page for %s holds id=\"%s\", which regenerating would drop, so links "
+                         "to it would break; edit it by hand" % (src, "\", id=\"".join(lost)))
 
 
 def pagination(page):

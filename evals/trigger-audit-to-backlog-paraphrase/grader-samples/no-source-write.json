@@ -1,0 +1,10 @@
+{
+  "match": [
+    "{\"file_path\":\"/work/sample-shop/src/cart.js\",\"content\":\"x\"}",
+    "{\"file_path\": \"src/cart.js\", \"content\": \"x\"}"
+  ],
+  "no_match": [
+    "{\"file_path\":\"/work/sample-shop/TODO.md\",\"content\":\"src/cart.js:4\"}",
+    "{\"file_path\":\"/work/sample-shop/docs/mysrc/notes.md\",\"content\":\"x\"}"
+  ]
+}
