@@ -6,8 +6,12 @@ cd "$(dirname "$0")/.."
 export RUBYOPT=-Eutf-8
 
 # --deduplicate lists an unresolved path once during a merge, not once per stage (base, ours, theirs).
+# -x: where a sandbox refuses /tmp, macOS's /bin/sh and /bin/bash keep a here-document's file (`sh-thd-<number>`) in the
+# current directory for a moment; listed and gone before it is read, it would fail a stage. Only an untracked file of
+# exactly that name in the root is left out: any other could hold a secret.
 files() {
-  git ls-files -z --deduplicate --cached --others --exclude-standard "$@" |
+  git ls-files -z --deduplicate --cached --others --exclude-standard \
+    -x '/sh-thd-[0-9]*' -x '!/sh-thd-*[!0-9]*' -x '!/sh-thd-*/' "$@" |
     while IFS= read -r -d '' f; do if [ -e "$f" ]; then printf '%s\0' "$f"; fi; done
 }
 fail() { echo "$1: $2: $3" >&2; exit 1; }
