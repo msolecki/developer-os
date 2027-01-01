@@ -994,6 +994,51 @@ d=$(mktemp -d); eval "$(cat f)"; touch $d/x
 mktemp() { echo src; }; d=$(mktemp -d); touch $d/x
 read TMPDIR; d=$(mktemp -d); touch $d/x
 EOF
+# SEC-45: nor when something on the line may set the name without showing it (write_made())
+table ask 'read-only' ro <<'EOF'
+d=$(mktemp -d); if . ./env.sh; then echo x > $d/x; fi
+d=$(mktemp -d); command . ./env.sh; touch $d/x
+d=$(mktemp -d); A=1 . ./env.sh; touch $d/x
+d=$(mktemp -d); \. ./env.sh; touch $d/x
+d=$(mktemp -d); "source" ./env.sh; touch $d/x
+d=$(mktemp -d); read -ad < l.txt; echo x > $d/x
+d=$(mktemp -d); readarray -td < l.txt; touch $d/x
+d=$(mktemp -d); read -r $n < l.txt; touch $d/x
+d=$(mktemp -d); wait -pd; touch $d/x
+dir=$(mktemp -d); printf -vdir %s src; touch $dir/x
+dir=$(mktemp -d); export d"ir"=src; touch $dir/x
+dir=$(mktemp -d); export a=1 {d,e}ir=src; touch $dir/x
+dir=$(mktemp -d); read d''ir < f; touch $dir/x
+dir=$(mktemp -d); for d\ir in src; do touch $dir/x; done
+REPLY=$(mktemp -d); read -r < l.txt; echo x > $REPLY/x
+MAPFILE=$(mktemp -d); mapfile -t < l.txt; touch $MAPFILE/x
+path=$(mktemp -d); touch $path/x
+d=$(mktemp -d); grep -rn x src; . ./env.sh; touch $d/x
+d=$(mktemp -d); grep -q x f && export d"1"=x d""=src; touch $d/x
+d=$(mktemp -d); read <l.txt -ad; echo x > $d/x
+d=$(mktemp -d); read -r </dev/null -ad; echo x > $d/x
+d=$(mktemp -d); read &>/dev/null -ad; echo x > $d/x
+d=$(mktemp -d); read <l.txt &>/dev/null -ad; echo x > $d/x
+EOF
+# apostrophes in two heredocs pair up across the command between them
+check ask "$(fa $r "d=\$(mktemp -d); cat > /tmp/n <<EOF\\nit's\\nEOF\\nread -ad < l.txt\\ncat >> /tmp/n <<EOF\\ndon't\\nEOF\\necho x > \$d/x")" "read-only"
+# plain scratch work that only looks like it
+table pass '' ro <<'EOF'
+d=$(mktemp -d); echo x > "$d/x"
+T=$(mktemp -d); git diff > "$T/x.diff"
+d=$(mktemp -d); git ls-files | while read -r f; do wc -l "$f" >> $d/sizes; done
+d=$(mktemp -d); while read -r a b; do echo "$a" >> $d/x; done < list.txt
+d=$(mktemp -d); grep -rn export src > $d/x
+d=$(mktemp -d); grep -rnE 'export function|import' src > $d/x
+d=$(mktemp -d); rg "read the|declare" docs > $d/x; git grep -n local > $d/y
+d=$(mktemp -d); if grep -q export src/a; then echo x > $d/x; fi
+d=$(mktemp -d); if ! grep -q read src/a; then echo x > $d/x; fi
+d=$(mktemp -d); read -r a < list.txt; echo "$a" > $d/x
+d=$(mktemp -d); read -r a <<< "a b"; echo "$a" > $d/x
+d=$(mktemp -d); export LC_ALL=C; sort f > $d/x
+d=$(mktemp -d); printf '%s\n' "$HOME" > $d/x
+EOF
+check pass "$(fa $r 'd=$(mktemp -d); cat > $d/x <<EOF\nplain text\nEOF')"
 check ask "$(fa $r 'cat <<EOF\nd=$(mktemp -d)\nEOF\nrm -r $d/src')" "read-only"
 check ask "$(fa $r 'echo \"\nd=$(mktemp -d)\n\"; rm -r $d/src')" "read-only"
 table pass '' ro <<'EOF'
@@ -2081,6 +2126,26 @@ for c in 'caffeinate -i git reset --hard' 'caffeinate -t 60 rm -rf x' 'caffeinat
   'dotenv -- pnpm exec rm -rf x' 'uv run --with x rm -rf y' 'caffeinate -i pnpm exec git stash drop' \
   'uv run -v rm -rf x' 'poetry -v run rm -rf x' 'npx -p pkg rm -rf x'; do
   check ask "$(fx "$c")" "deletes"
+done
+# GUARD-75: `yarn workspace <name>` hides nothing behind `exec`, `dlx` or `run`
+for c in 'yarn workspace web exec rm -rf x' 'yarn workspace @a/web exec -- git reset --hard' \
+  'yarn --cwd app workspace web exec rm -rf x' 'caffeinate -i yarn workspace web exec rm -rf x' \
+  '\"yarn\" workspace \"web\" exec rm -rf x' 'cd app && yarn workspace web exec rm -rf x'; do
+  check ask "$(fx "$c")" "deletes"
+done
+# a redirect before `exec` is judged as in `yarn 2>/dev/null exec rm`
+table ask '[guard:' ro <<'EOF'
+yarn 2>/dev/null exec rm -rf x
+yarn workspace web>/dev/null exec rm -rf x
+yarn workspace web 2>/dev/null exec rm -rf x
+yarn workspace web &>/dev/null exec rm -rf x
+EOF
+check ask "$(fx 'yarn workspace web exec rm tests/a.test.sh')" "test"
+check ask "$(fx 'yarn workspace web exec npm publish')" "publish"
+check ask "$(fx 'yarn workspace web exec npm install zod')" "Dependency install"
+for c in 'yarn workspace web exec tsc' 'yarn workspace web run build' 'yarn workspace web test' 'echo yarn workspace web exec rm -rf x' \
+  'yarn workspace web run up'; do
+  check pass "$(fx "$c")"
 done
 check ask "$(fx 'uv run psql -c \"DROP TABLE x\"')" "drops or empties"
 check ask "$(fx 'pnpm exec redis-cli FLUSHALL')" "drops or empties"

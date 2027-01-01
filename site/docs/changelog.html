@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="CHANGELOG.md@950171426fdb">
+<meta name="dos-source" content="CHANGELOG.md@f7b74a6c536d">
 <link rel="preload" as="font" type="font/woff2" href="../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../assets/site.css">
 </head>
@@ -410,6 +410,9 @@ a dependency install (GUARD-68).</li>
 <li>Guard: <code>rm -rf</code> of a temp or ignored path no longer asks because <code>$?</code>, <code>$$</code> or <code>$!</code> stands elsewhere on the line, and
 <code>rm -rf &quot;$d&quot;</code> passes after <code>d=$(mktemp -d)</code>; a path below it (<code>$d/x</code>) still asks, and so does a line with a heredoc,
 a sourced file or a builtin that may change the variable, such as <code>read</code> or <code>export</code> (GUARD-70).</li>
+<li>Guard: a read-only agent's write into its <code>mktemp -d</code> directory asks when a sourced file or a builtin on the line may
+have pointed the variable elsewhere, as in <code>read -ad</code> (SEC-45).</li>
+<li>Guard: a command behind <code>yarn workspace &lt;name&gt; exec</code> is judged like the same command behind <code>yarn exec</code> (GUARD-75).</li>
 <li>State card: a long <code>Next:</code> line gets the room a short <code>If:</code> leaves, before any other line of its section (HOOKS-29).</li>
 <li>State card: a headless run (<code>claude -p</code>, a lane) is no longer told to hand its task to a fresh session after the
 second compaction (HOOKS-30).</li>
@@ -430,6 +433,10 @@ no longer counts a <code>status:</code> line in a note's body as a promoted note
 note is not merged into an unreviewed one (BRAIN-37).</li>
 <li>A note whose <code>status:</code> or <code>origin:</code> has a comment or is a list is no longer treated as reviewed; any non-empty
 <code>origin:</code> counts as external, and brain-garden reports an unknown one (BRAIN-38).</li>
+<li>A note whose <code>origin</code> key is quoted, has a blank before its colon or has its value on the next line counts as
+external (BRAIN-43).</li>
+<li>docs-sync and the conventions template accept a file with a function, heading or stage as a rule's place, not only
+<code>file:line</code> (SKILLS-63).</li>
 <li>brain-review's paged listing shows <code>status</code> and <code>refs</code> (BRAIN-39).</li>
 <li>brain-project-refresh moves an archived hub to <code>_archive/</code> (BRAIN-40).</li>
 <li>brain-compile skips a compiled note whose tag list is not indented (BRAIN-41).</li>

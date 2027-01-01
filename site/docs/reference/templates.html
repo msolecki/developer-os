@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/templates.md@e0fe1f739895">
+<meta name="dos-source" content="docs/reference/templates.md@2ae4b0f9d510">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -101,7 +101,7 @@
     <h3 id="docsdecisions0001-templatemd">docs/decisions/0001-template.md</h3>
     <p>A copy source for a decision record, not a decision. It has the fields Date and Status (<code>proposed</code>, <code>accepted</code> or <code>superseded by NNNN</code>) and the sections Context, Decision, Consequences, Alternatives rejected and Revisit when. Its comments say to copy it to <code>NNNN-slug.md</code>, never renumber, and write "Reason not recorded" in Context when the reason is not known instead of reconstructing one from the code.</p>
     <h3 id="docsreferenceconventionsmd">docs/reference/conventions.md</h3>
-    <p>One <code>## &lt;Area&gt;</code> section per area: Naming, Layout, Errors, Tests and Tooling. Each rule is one line that ends with the place it was observed, as <code>(path:line)</code>. The comment says a rule written here wins over a general conventions-skill rule. project-init proposes the rules from the linter, formatter and test configuration, the test layout and representative modules, and writes a rule only when the code follows it consistently.</p>
+    <p>One <code>## &lt;Area&gt;</code> section per area: Naming, Layout, Errors, Tests and Tooling. Each rule is one line that ends with the place it was observed: a <code>path:line</code>, or a path and the function, heading or section in it. The comment says a rule written here wins over a general conventions-skill rule. project-init proposes the rules from the linter, formatter and test configuration, the test layout and representative modules, and writes a rule only when the code follows it consistently.</p>
     <h3 id="docsrunbooksafter-edit-checkmd">docs/runbooks/after-edit-check.md</h3>
     <p>A runbook for an optional <code>PostToolUse</code> hook that lints each file the agent edits and shows the agent only the failures. It has three parts:</p>
     <ul>

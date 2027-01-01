@@ -82,7 +82,7 @@ A copy source for a decision record, not a decision. It has the fields Date and 
 
 ### docs/reference/conventions.md
 
-One `## <Area>` section per area: Naming, Layout, Errors, Tests and Tooling. Each rule is one line that ends with the place it was observed, as `(path:line)`. The comment says a rule written here wins over a general conventions-skill rule. project-init proposes the rules from the linter, formatter and test configuration, the test layout and representative modules, and writes a rule only when the code follows it consistently.
+One `## <Area>` section per area: Naming, Layout, Errors, Tests and Tooling. Each rule is one line that ends with the place it was observed: a `path:line`, or a path and the function, heading or section in it. The comment says a rule written here wins over a general conventions-skill rule. project-init proposes the rules from the linter, formatter and test configuration, the test layout and representative modules, and writes a rule only when the code follows it consistently.
 
 ### docs/runbooks/after-edit-check.md
 

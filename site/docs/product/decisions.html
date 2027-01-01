@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/product/decisions.md@4483c54937eb">
+<meta name="dos-source" content="docs/product/decisions.md@a159a9a8c62c">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -414,6 +414,10 @@ directory the line made. A path below it asks, since a failed <code>mktemp</code
 once, on a line without a heredoc, a sourced file or a builtin that may set a variable (<code>read</code>, <code>export</code>,
 <code>printf -v</code>), even where such a word is only an argument. A <code>cwd</code> that is itself a temp root is no project, so an
 absolute operand below it passes. Every other expansion still asks (GUARD-70).</li>
+<li><strong>Amended 2027-01-01 (SEC-45):</strong> a read-only agent's write below such a directory gets that rule too, in a looser
+form: a sourced file or a builtin that may set the variable unseen asks, while a heredoc, a comment, a
+<code>while read -r line</code> loop, an <code>export</code> of one plain assignment and a search for such a word pass. A miss there writes
+one file and deletes nothing, and the full <code>rm -rf</code> rule would ask on plain scratch work.</li>
 <li><strong>Amended 2026-12-31:</strong> <code>develop</code> is a default branch too: in a git-flow repository it is the shared branch, and the
 skills already protected it (FLOW-82).</li>
     </ul>

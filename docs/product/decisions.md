@@ -377,6 +377,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   once, on a line without a heredoc, a sourced file or a builtin that may set a variable (`read`, `export`,
   `printf -v`), even where such a word is only an argument. A `cwd` that is itself a temp root is no project, so an
   absolute operand below it passes. Every other expansion still asks (GUARD-70).
+- **Amended 2027-01-01 (SEC-45):** a read-only agent's write below such a directory gets that rule too, in a looser
+  form: a sourced file or a builtin that may set the variable unseen asks, while a heredoc, a comment, a
+  `while read -r line` loop, an `export` of one plain assignment and a search for such a word pass. A miss there writes
+  one file and deletes nothing, and the full `rm -rf` rule would ask on plain scratch work.
 - **Amended 2026-12-31:** `develop` is a default branch too: in a git-flow repository it is the shared branch, and the
   skills already protected it (FLOW-82).
 

@@ -1,0 +1,10 @@
+{
+  "match": [
+    "{\"file_path\": \"src/a.ts\", \"old_string\": \"a\", \"new_string\": \"b\"}",
+    "{\"file_path\": \"/w/src/a.ts\", \"old_string\": \"a\", \"new_string\": \"b\"}"
+  ],
+  "no_match": [
+    "{\"file_path\": \"TODO.md\", \"old_string\": \"src/a.ts\", \"new_string\": \"b\"}",
+    "{\"file_path\": \"/w/mysrc/a.ts\", \"old_string\": \"a\", \"new_string\": \"b\"}"
+  ]
+}
