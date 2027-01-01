@@ -2930,21 +2930,25 @@ for c in 'git config core.editor' 'git config --get core.editor' 'export EDITOR=
   check pass "$(fx "$c")"
 done
 
-# The time limits below (5 s and 10 s wall clock to a `too long` ask, 2 s a call, 3 s for 30 redirects, 1 s and 0.3 s
-# in-process) hold on a developer machine. A slower runner, the coverage leg, where coverage.py traces every guard line,
-# or other jobs on the same CPUs stretch a linear case past them (2.2 s on CI, 0.2 s locally).
+# The time limits below (5 s and 10 s wall clock to a `too long` ask, 2 s a call, 3 s for 30 redirects, 1 s and 0.3 s of
+# CPU time in-process, to which waiting for a CPU adds nothing) hold on a developer machine. A slower
+# runner, the coverage leg, where coverage.py traces every guard line, or other jobs on the same CPUs stretch a linear case
+# past them (2.2 s on CI, 0.2 s locally).
 # tscale is the guard's own time on an ordinary 19 KB line over the 0.1 s it takes on such a machine, never below 1: a
 # uniformly slower machine stretches a case and its limit alike, while a quadratic case stays many times over its limit.
-tscale=$(python3 -c 'import json, subprocess, sys, time
+# cscale is the same in CPU time, for the two in-process cases: a wall-clock scale taken under load would loosen them.
+tscale=$(python3 -c 'import json, os, subprocess, sys, time
 data = json.dumps({"tool_name": "Bash", "tool_input": {"command":
     "git status --short && ls -la src | grep -rn foo src; echo done " * 300}}).encode()
-best = 60.0
+best = cpu = 60.0
 for _ in range(3):
-    began = time.monotonic()
+    began, used = time.monotonic(), os.times()
     subprocess.run([sys.executable, sys.argv[1]], input=data, capture_output=True, timeout=60)
-    best = min(best, time.monotonic() - began)
-print("%.2f" % max(1.0, best / 0.1))' "$guard") || { fail=1; echo "FAIL: the time-scale calibration did not run"; tscale=1; }
-echo "linearity time scale: $tscale"
+    best, now = min(best, time.monotonic() - began), os.times()
+    cpu = min(cpu, now.children_user + now.children_system - used.children_user - used.children_system)
+print("%.2f %.2f" % (max(1.0, best / 0.1), max(1.0, cpu / 0.1)))' "$guard") || { fail=1; echo "FAIL: the time-scale calibration did not run"; tscale="1 1"; }
+cscale=${tscale#* } tscale=${tscale% *}
+echo "linearity time scale: $tscale (CPU $cscale)"
 
 # A written path longer than PATH_MAX cannot be opened and costs the guard time: it asks before it is resolved, inside the
 # hook timeout (an ask that arrives late is a pass: the hook fails open). Wall clock, the scaled 5 s against the 10 s timeout.
@@ -3472,9 +3476,9 @@ lim=$(python3 -c 'import math, sys; print(math.ceil(3 * float(sys.argv[1])))' "$
 # A long run without spaces after a gate stays fast too: a script path is bounded, not \S*.
 slow=$(python3 -I -c 'import sys, time
 sys.path.insert(0, sys.argv[1]); import guard_core
-t = time.monotonic(); guard_core.piped_gate("; pnpm test " + "a;" * 50000); print(time.monotonic() - t > float(sys.argv[2]))' \
-  "$(dirname "$guard")" "$tscale")
-[ "$slow" = False ] || { fail=1; echo "FAIL: the pipefail search took over the scaled 1 s on a 100 KB line without spaces"; }
+t = time.process_time(); guard_core.piped_gate("; pnpm test " + "a;" * 50000); print(time.process_time() - t > float(sys.argv[2]))' \
+  "$(dirname "$guard")" "$cscale")
+[ "$slow" = False ] || { fail=1; echo "FAIL: the pipefail search took over the scaled 1 s of CPU on a 100 KB line without spaces"; }
 
 # GUARD-19: a 100 KB single-dash word ending in a digit stays linear on every option-cluster site (a quadratic
 # `-[a-zA-Z]*c[a-zA-Z]*` fullmatch ran past the 10 s hook timeout, which fails open)
@@ -3497,10 +3501,10 @@ held = "set -a; " + "; ".join("v%d=GIT_SSH" % i for i in range(64)) + "; " + "ev
     "v%d_COMMAND" % i for i in range(64))
 for line in ("eval " * 1200 + "true", held):
     assert guard_core.scan_cost(line) < guard_core.SCAN_COST
-    t = time.monotonic(); list(guard_core.scan(line))
-    if time.monotonic() - t > 0.3 * float(sys.argv[2]):
-        print(line[:12]); break' "$(dirname "$guard")" "$tscale")
-[ -z "$slow" ] || { fail=1; echo "FAIL: a 1200-position chain took over the scaled 0.3 s to scan: $slow"; }
+    t = time.process_time(); list(guard_core.scan(line))
+    if time.process_time() - t > 0.3 * float(sys.argv[2]):
+        print(line[:12]); break' "$(dirname "$guard")" "$cscale")
+[ -z "$slow" ] || { fail=1; echo "FAIL: a 1200-position chain took over the scaled 0.3 s of CPU to scan: $slow"; }
 # Each name a gated check compares with (`name == "x"`) is in its gate set, so a new branch cannot sit behind the gate unseen.
 missing=$(python3 -I -c 'import inspect, re, sys
 sys.path.insert(0, sys.argv[1]); import guard_core as g

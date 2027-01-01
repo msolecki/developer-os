@@ -1044,6 +1044,10 @@ add a new entry. Decisions of the CLI era are not carried over; their history is
   3 s for 30 redirects, 1 s and 0.3 s in-process) are multiplied by a time scale, the guard's own time on an ordinary 19 KB line over 0.1 s and never
   below 1, because the coverage leg and the Intel leg ran a 0.2 s case in 2.0 to 2.2 s; a quadratic case stays many
   times over its scaled limit. The limits tied to the 10 s hook timeout (5 s, 10 s) stay fixed.
+- **Amended 2027-01-01:** the two in-process limits of `tests/guard.test.sh` (1 s and 0.3 s) measure CPU time, against a
+  scale of their own, also in CPU time. They measured wall clock against a scale taken once at the start of a shard, so a
+  load that rose later failed a 0.02 s case. The 2 s a call is CPU time too; the 5 s and 10 s limits are wall clock times
+  the first scale.
 - **Amended 2026-12-18 (0.5.0):** a third workflow, `no-ai-attribution.yml`, fails a pull request whose commit
   messages or description carry an AI attribution line; the local `commit-msg` hook never sees a commit made in the
   cloud. It is not a required check: commits made before it may still carry one and cannot be rewritten, and
