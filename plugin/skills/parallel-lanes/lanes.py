@@ -651,10 +651,12 @@ def one_line(text, limit):
 # Config keys that start nothing and allow nothing, as git prints them (section and last part in lower case), matched
 # whole; every other key is named, so one a later git adds is named too.
 QUIET_KEYS = re.compile(r"core\.(repositoryformatversion|filemode|logallrefupdates|ignorecase|precomposeunicode|symlinks"
-                        r"|autocrlf|eol)|extensions\.(objectformat|refstorage|worktreeconfig|partialclone)"
-                        r"|remote\..*\.(fetch|tagopt|prune|promisor|partialclonefilter)|branch\..*\.(merge|rebase|description)"
+                        r"|autocrlf|eol)|extensions\.(objectformat|refstorage|worktreeconfig)"
+                        r"|branch\..*\.(merge|rebase|description)"
                         r"|submodule\..*\.active|user\.(name|email)|lfs\.repositoryformatversion", re.S)
-URL_KEYS = re.compile(r"remote\..*\.(url|pushurl)|submodule\..*\.url", re.S)
+QUIET_REMOTE_KEYS = ("fetch", "tagopt", "prune", "promisor", "partialclonefilter")
+# git hands a remote's name to `git fetch` as an argument, so one that starts with `-` is an option there.
+REMOTE_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_./-]*")
 # A network url by git's own reading: not a transport helper (`ext::`), a local path or anything ssh could take as an option.
 NETWORK_URL = re.compile(r"(https|ssh|git)://([A-Za-z0-9_][^/@\s]*@)?[A-Za-z0-9\[][^\x00-\x1f\x7f]*"
                          r"|([A-Za-z0-9_][A-Za-z0-9_.+-]*@)?([A-Za-z0-9][A-Za-z0-9_.-]*|\[[^\]/\s]+\]):(?![:-]|//)[^\x00-\x1f\x7f]+")
@@ -662,10 +664,21 @@ SWITCH_OFF = ("false", "no", "off", "0", "")
 SWITCH = SWITCH_OFF + ("true", "yes", "on", "1", None)
 
 
+def known_remote(name, keys):
+    """Whether name is a plain remote name with a url of its own. git takes a name with no url as a url or a path itself,
+    and a push to a path runs the hooks of the repository there."""
+    return REMOTE_NAME.fullmatch(name) is not None and "remote.%s.url" % name in keys
+
+
 def quiet(key, value, keys):
     """Whether a config entry starts nothing and allows nothing. value: None for a key written without one, which git
     reads as true; keys: every key of the config."""
     if QUIET_KEYS.fullmatch(key):
+        return True
+    remote = re.fullmatch(r"remote\.(.*)\.([^.]*)", key, re.S)
+    if remote and not known_remote(remote.group(1), keys):
+        return False
+    if remote and remote.group(2) in QUIET_REMOTE_KEYS:
         return True
     low = value and value.lower()
     if key == "core.bare":
@@ -674,10 +687,12 @@ def quiet(key, value, keys):
         return low in SWITCH
     if value is None:
         return False
+    if key == "extensions.partialclone":
+        return known_remote(value, keys)
     if re.fullmatch(r"branch\..*\.remote", key, re.S):
-        # git takes a name with no configured url as a url or a path itself.
-        return value == "." or "remote.%s.url" % value in keys or NETWORK_URL.fullmatch(value) is not None
-    return URL_KEYS.fullmatch(key) is not None and NETWORK_URL.fullmatch(value) is not None
+        return value == "." or known_remote(value, keys) or NETWORK_URL.fullmatch(value) is not None
+    holds_url = remote.group(2) in ("url", "pushurl") if remote else re.fullmatch(r"submodule\..*\.url", key, re.S)
+    return bool(holds_url) and NETWORK_URL.fullmatch(value) is not None
 
 
 def shown_entry(key, value):
@@ -747,6 +762,9 @@ def programs(path):
     entries = own_config(root, at)
     keys = {key for key, _ in entries}
     found = [shown_entry(key, value) for key, value in entries if not quiet(key, value, keys)]
+    if "remote.origin.url" not in keys:  # git falls back to the name `origin`, and then to a path of that name
+        found += ["remote without a url: origin, read as the path %s" % name for name in ("origin", "origin.git")
+                  if os.path.lexists(os.path.join(root, name))]
     code, out = git(root, *at, "rev-parse", "--git-common-dir")
     if code != 0 or not out.endswith("\n"):
         fail("cannot find the git directory of %s" % one_line(root, 1000))

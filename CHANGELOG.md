@@ -363,7 +363,7 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - In a repository that is not trusted, open-pr, pr-cycle, fix-pr, code-review, bug-triage and parallel-lanes run
   `lanes.py programs` and wait for your yes before a git command can start what it names: every key of its git config
   that is not on a short list of keys that start nothing, every executable hook file and every nested repository,
-  submodule git directories included. Git runs there with hook files off unless your yes named the hooks. A lane also
+  submodule git directories included. A remote whose name reads as an option, or that has no url, is named too. Git runs there with hook files off unless your yes named the hooks. A lane also
   starts with `core.fsmonitor` off, and parallel-lanes' script, session-retro's state check and docs-sync's moved-reference probe no longer let git fetch
   lazily in a partial clone (SEC-38).
 - parallel-lanes: in a repository you do not trust, a lane starts and resumes without the project's settings, hooks and

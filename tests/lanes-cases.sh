@@ -683,6 +683,39 @@ for u in https://example.com/x.git ssh://git@example.com:22/x.git git://example.
   for k in remote.origin.url remote.origin.pushurl submodule.s.url; do git -C "$repo" config "$k" "$u"; done
   expect "the network url $u is no finding (SEC-38)" "none" "$(l programs "$repo" 2>&1)"
 done
+# git gives a remote's name to `git fetch` as an argument, and reads a name without a url as a path.
+cfgrepo cfgremotes
+git -C "$repo" config remote.origin.url https://example.com/o/x.git
+optname='--upload-pack=planted-tool;'
+for k in promisor url fetch; do
+  v=true
+  [ "$k" = url ] && v=https://example.com/o/y.git
+  git -C "$repo" config "remote.$optname.url" https://example.com/o/y.git
+  git -C "$repo" config "remote.$optname.$k" "$v"
+  has "a remote name that reads as an option is named by its $k (SEC-38)" "remote.$optname.$k = $v" "$(l programs "$repo" 2>&1)"
+  git -C "$repo" config --remove-section "remote.$optname"
+done
+keyprog extensions.partialclone --upload-pack=planted-tool
+keyprog extensions.partialclone nosuchremote
+git -C "$repo" config extensions.partialclone origin
+git -C "$repo" config remote.origin.promisor true
+git -C "$repo" config remote.origin.partialclonefilter blob:none
+git -C "$repo" config remote.my-fork.v2.url git@example.com:o/x.git
+git -C "$repo" config remote.my-fork.v2.fetch '+refs/heads/*:refs/remotes/my-fork.v2/*'
+expect "an ordinary partial clone with a second remote is no finding (SEC-38)" "none" "$(l programs "$repo" 2>&1)"
+cfgrepo cfgnourl
+for k in fetch promisor tagopt prune partialclonefilter; do keyprog "remote.origin.$k" x; done
+expect "a repository without a remote is no finding (SEC-38)" "none" "$(l programs "$repo" 2>&1)"
+for d in origin origin.git; do
+  git init -q --bare "$repo/$d"
+  out=$(l programs "$repo" 2>&1)
+  expect "a $d directory git would push to stops with exit 1 (SEC-38)" 1 $?
+  expect "a $d directory git would push to is named (SEC-38)" "remote without a url: origin, read as the path $d" "$out"
+  git -C "$repo" config remote.origin.url https://example.com/o/x.git
+  expect "a $d directory beside an origin with a url is no finding (SEC-38)" "none" "$(l programs "$repo" 2>&1)"
+  git -C "$repo" config --remove-section remote.origin
+  mv "$repo/$d" "$T/planted-$d"
+done
 # Names git reads and prints with a carriage return or outside UTF-8.
 cfgrepo cfgbytes
 printf '[hook "a\rb"]\n\tevent = post-checkout\n\tcommand = planted-tool\n' >> "$repo/.git/config"
