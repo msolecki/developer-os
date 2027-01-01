@@ -147,6 +147,8 @@ standard.
   `CLAUDE.md` with instructions that does not import `AGENTS.md` is one item: the text moves to
   `AGENTS.md` and `CLAUDE.md` becomes `@AGENTS.md`. `<project-slug>` is not filled from the code: the
   slug is proposed and written only when you confirm it; without a vault the placeholder is not listed.
+- **Conventions:** a rule in `docs/reference/conventions.md` cites a `file:line`, or a file and the function, heading
+  or stage in it; the second form drifts only when the file no longer holds the name.
 - **Drift:** commands in `AGENTS.md`/`CLAUDE.md`/README that are not in the manifest or `Makefile`;
   paths and `path:line` references that no longer exist (`git ls-files`, `rg`), also in project
   agents, skills and `*.md.disabled` agents (a disabled agent is proposed for deletion, with a warning when it is untracked);

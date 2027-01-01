@@ -371,6 +371,10 @@ QUOTED_ASSIGN = lazy_regex(r"""(^|[\s;&|(`"'])([A-Za-z_]\w*\+?=)((?:[^\s;&|()<>`
 
 
 BRACE_OPEN, BRACE_CLOSE = "\x04", "\x05"
+# `yarn workspace <name> exec rm` runs what `yarn exec rm` does: the views drop the two words before `exec`, `dlx` and `run`,
+# and keep a redirect that stands between them.
+YARN_WORKSPACE = lazy_regex(r"((?<![^\s;&|()`/])yarn\s+(?:[^\s;&|()`]+\s+){0,8}?)workspace\s+[^\s;&|()`<>]+(?:\s+|(?=&?[<>]))"
+                            r"((?:(?:&|\d*)[<>]+&?\s*[^\s;&|()`<>]+\s+){0,4})(?=(?:exec|dlx|run)\s)", re.I)
 
 
 def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False, mask=False):
@@ -417,6 +421,8 @@ def view(cmd, newline, quotes_to_space=False, join_commas=False, shell_ws=False,
     s = re.sub(r"(?<![^\s;&|()`])\}(?=[\s;&|()`]|$)", BRACE_CLOSE, s)
     s = re.sub(r"[\\${}]", "", s)
     s = re.sub(r"(^|[\s;&|(`])=(?=[A-Za-z_])", r"\1", s)  # zsh `=rm` expands to the path of rm
+    if "workspace" in s:
+        s = YARN_WORKSPACE.sub(r"\1\2", s)
     return redirect_ops(s.replace(",", "" if join_commas else " "))
 
 
@@ -3371,6 +3377,35 @@ def rm_made(s):
     return frozenset(n for n in names if len(re.findall(r"(?<![\w$-])(?<!\$\{)%s(?!\w)" % n, bare)) == 1)
 
 
+# Names besides RM_NAME that no shell sets, for a write below the directory.
+WRITE_NAME = lazy_regex(r"[A-Z]|OUT|WORK|SCRATCH")
+# In text without quotes: a search, whose words are patterns, and a `read` or `export` that shows every name it sets.
+# A `read` may end in one redirect; an option after it (`read <f -ad`) is none of its names, so it stays.
+SHOWN = lazy_regex(r"(?:(?<=[;&|(\n])|^)[ \t]*(?:(?:if|while|until|then|do|else|!)[ \t]+){0,3}"
+                   r"(?:[ef]?grep|rg|git[ \t]+grep)[ \t][^;&|()`\n]*"
+                   r"|(?<![\w.-])read(?:[ \t]+-r)?(?:[ \t]+[A-Za-z_]\w*){0,16}"
+                   r"(?=[ \t]*(?:<(?:<<)?(?![<(])[ \t]*[^\s;&|()<>]+[ \t]*)?(?:[;|\n]|&(?!>)|$))"
+                   r"|(?<![\w.-])export[ \t]+[A-Za-z_]\w*=(?:\$\(mktemp[^()]*\)|[\w./:@%+-]*)(?=[ \t]*(?:[;|\n]|&(?!>)|$))")
+HEREDOC_SIGN = lazy_regex(r"(?<!<)<<(?!<)")
+
+
+def write_made(s):
+    """The temp_vars() names a read-only agent may write below. Like rm_made(), but a miss writes a file and deletes
+    nothing, so what plain scratch work holds passes: a heredoc, a comment, quoted text and the SHOWN commands."""
+    names = [n for n in temp_vars(s) if (RM_NAME.fullmatch(n) or WRITE_NAME.fullmatch(n)) and n not in SHELL_SETS]
+    if not names:
+        return frozenset()
+    bare = re.sub(r"[\"'\\]", "", s)
+    text = s
+    # quoted text with a blank or an operator is no command word; a `#`, backslash or heredoc may put the quotes out of step
+    if "#" not in s and "\\" not in s and not HEREDOC_SIGN.search(s):
+        text = QUOTED_ANY.sub(lambda m: "x" if re.search(r"[\s;&|()]", m.group(0)) else m.group(0), s)
+    text = SHOWN.sub("", re.sub(r"[\"'\\]", "", text))
+    if TEMP_UNSURE.search(text) or LINKING.search(text) or may_set(text):
+        return frozenset()
+    return frozenset(n for n in names if len(re.findall(r"(?<![\w$-])(?<!\$\{)%s(?!\w)" % n, bare)) == 1)
+
+
 GLUED_MAX = 4096  # disposable() searches these words once per operand
 
 
@@ -5549,7 +5584,7 @@ def main():
     LINE["tarvar"] = TAR_VARIABLE.search(plain) is not None
     LINE["fakelist"] = "unzip" in plain.lower() and any(
         re.search(r"\s", m.group(0)) and UNZIP_LIST_WORD.search(m.group(0)) for m in quoted_spans(plain))
-    LINE["tempvars"] = temp_vars(plain) if read_only(raw) else frozenset()
+    LINE["tempvars"] = write_made(plain) if read_only(raw) else frozenset()
     LINE["dlsub"] = "curl" in plain.lower() or "wget" in plain.lower()
     LINE["dlsub"] = LINE["dlsub"] and arg_download(plain)
     # Quotes are not tracked: an extra ask costs one click, a missed install rewrites the lockfile.

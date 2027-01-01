@@ -18,7 +18,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="developer-os documentation">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="dos-source" content="docs/reference/skills.md@5b0e0a11ad96">
+<meta name="dos-source" content="docs/reference/skills.md@bcfb242e8737">
 <link rel="preload" as="font" type="font/woff2" href="../../assets/fonts/ibm-plex-sans-latin-wght.woff2" crossorigin>
 <link rel="stylesheet" href="../../assets/site.css">
 </head>
@@ -182,6 +182,8 @@ present. A
 <code>CLAUDE.md</code> with instructions that does not import <code>AGENTS.md</code> is one item: the text moves to
 <code>AGENTS.md</code> and <code>CLAUDE.md</code> becomes <code>@AGENTS.md</code>. <code>&lt;project-slug&gt;</code> is not filled from the code: the
 slug is proposed and written only when you confirm it; without a vault the placeholder is not listed.</li>
+<li><strong>Conventions:</strong> a rule in <code>docs/reference/conventions.md</code> cites a <code>file:line</code>, or a file and the function, heading
+or stage in it; the second form drifts only when the file no longer holds the name.</li>
 <li><strong>Drift:</strong> commands in <code>AGENTS.md</code>/<code>CLAUDE.md</code>/README that are not in the manifest or <code>Makefile</code>;
 paths and <code>path:line</code> references that no longer exist (<code>git ls-files</code>, <code>rg</code>), also in project
 agents, skills and <code>*.md.disabled</code> agents (a disabled agent is proposed for deletion, with a warning when it is untracked);

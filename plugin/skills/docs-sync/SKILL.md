@@ -25,7 +25,7 @@ The plugin ships starting copies of most pieces below in `${CLAUDE_PLUGIN_ROOT}/
 - `docs/pitfalls.md`: deliberate settings that look like defects; per entry Where, Looks like, Why it is deliberate, Breaks if changed.
 - `docs/decisions/NNNN-slug.md`, numbered from `0001`: Date, Status (`proposed`, `accepted`, or `superseded by NNNN`), Context, Decision, Consequences, Alternatives rejected, Revisit when. The template's `0001-template.md` is a copy source, not a decision; it is never kept. One decision register with IDs is an accepted alternative. When scaffolding a decision whose reason is in neither the git history nor the docs, write `Reason not recorded` in Context and list it under open questions; never infer a rationale from the code.
 - `docs/runbooks/`: deploy, rollback, incident procedures.
-- `docs/reference/conventions.md`: the conventions the code follows, one `## <Area>` section per area, each rule as `- <rule> (<file:line>)`; `developer-os:project-init` proposes its rules, so this skill lists it under Missing only and checks its `file:line` references for drift.
+- `docs/reference/conventions.md`: the conventions the code follows, one `## <Area>` section per area, each rule as `- <rule> (<place>)`, the place being a `file:line` or a file with the function, heading or stage in it, which does not go stale when lines move; `developer-os:project-init` proposes its rules, so this skill lists it under Missing only and checks its references for drift: a `file:line` as any other, a named place by whether the file still holds the name.
 
 Propose only pieces that would carry real content now; say which you skip as empty.
 

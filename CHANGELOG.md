@@ -390,6 +390,9 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Guard: `rm -rf` of a temp or ignored path no longer asks because `$?`, `$$` or `$!` stands elsewhere on the line, and
   `rm -rf "$d"` passes after `d=$(mktemp -d)`; a path below it (`$d/x`) still asks, and so does a line with a heredoc,
   a sourced file or a builtin that may change the variable, such as `read` or `export` (GUARD-70).
+- Guard: a read-only agent's write into its `mktemp -d` directory asks when a sourced file or a builtin on the line may
+  have pointed the variable elsewhere, as in `read -ad` (SEC-45).
+- Guard: a command behind `yarn workspace <name> exec` is judged like the same command behind `yarn exec` (GUARD-75).
 - State card: a long `Next:` line gets the room a short `If:` leaves, before any other line of its section (HOOKS-29).
 - State card: a headless run (`claude -p`, a lane) is no longer told to hand its task to a fresh session after the
   second compaction (HOOKS-30).
@@ -410,6 +413,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   note is not merged into an unreviewed one (BRAIN-37).
 - A note whose `status:` or `origin:` has a comment or is a list is no longer treated as reviewed; any non-empty
   `origin:` counts as external, and brain-garden reports an unknown one (BRAIN-38).
+- A note whose `origin` key is quoted, has a blank before its colon or has its value on the next line counts as
+  external (BRAIN-43).
+- docs-sync and the conventions template accept a file with a function, heading or stage as a rule's place, not only
+  `file:line` (SKILLS-63).
 - brain-review's paged listing shows `status` and `refs` (BRAIN-39).
 - brain-project-refresh moves an archived hub to `_archive/` (BRAIN-40).
 - brain-compile skips a compiled note whose tag list is not indented (BRAIN-41).

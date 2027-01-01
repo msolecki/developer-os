@@ -68,24 +68,28 @@ def valid_date(text):
 
 def frontmatter(text):
     """{key: first raw value} of the leading `---` block, or None when it is missing or not closed.
-    A block list (`key:` then `- item` lines) is kept in the inline `[a, b]` form, its items without comments."""
+    A block list (`key:` then `- item` lines) is kept in the inline `[a, b]` form, its items without comments.
+    A quoted key, a blank before the colon and a value on the next, indented line read like the plain form."""
     m = re.match(r"---[ \t]*\r?\n(.*?)^---[ \t]*\r?$", text, re.M | re.S)
     if not m:
         return None
     meta, listing = {}, None
     for line in m.group(1).splitlines():
-        kv = re.match(r"([A-Za-z_][\w-]*):[ \t]*(.*)$", line)
+        kv = re.match(r"""(?:([A-Za-z_][\w-]*)|"([A-Za-z_][\w-]*)"|'([A-Za-z_][\w-]*)')[ \t]*:[ \t]*(.*)$""", line)
         item = re.match(r"[ \t]*-[ \t]+(.*)$", line)
         if kv:
             listing = None
-            if kv.group(1) not in meta:
-                opens = not uncommented(kv.group(2))  # a comment alone leaves the key open for a block list
-                meta[kv.group(1)] = "" if opens else kv.group(2)
-                listing = kv.group(1) if opens else None
+            key, value = kv.group(1) or kv.group(2) or kv.group(3), kv.group(4)
+            if key not in meta:
+                opens = not uncommented(value)  # a comment alone leaves the key open for a block list or the next line
+                meta[key] = "" if opens else value
+                listing = key if opens else None
         elif item and listing:
             items = meta[listing][1:-1]
             meta[listing] = "[%s]" % ", ".join(p for p in (items, uncommented(item.group(1))) if p)
         elif line.strip() and not line.lstrip().startswith("#"):
+            if listing and not meta[listing] and line[0] in " \t":
+                meta[listing] = line.strip()
             listing = None  # any other text ends the block list
     return meta
 

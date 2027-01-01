@@ -39,6 +39,9 @@ form origin-comment 'status: active\norigin: external # wiki'
 form origin-list 'status: active\norigin: [external]'
 form origin-block 'status: active\norigin:\n  - external'
 form origin-block-comment 'status: active\norigin: # from the wiki\n  # and a remark\n  - "external" # wiki'
+form origin-next-line 'status: active\norigin:\n  external # wiki'
+form origin-quoted-key 'status: active\n"origin": external'
+form origin-spaced 'status: active\norigin : external'
 form origin-unknown 'status: active\norigin: web'
 form origin-empty 'status: active\norigin: ""'
 form origin-none 'status: active\norigin: # none'
@@ -50,6 +53,9 @@ expect "every written form of origin is external, an unknown one too" "$F/DEV/or
 $F/DEV/origin-block.md
 $F/DEV/origin-comment.md
 $F/DEV/origin-list.md
+$F/DEV/origin-next-line.md
+$F/DEV/origin-quoted-key.md
+$F/DEV/origin-spaced.md
 $F/DEV/origin-unknown.md" "$(python3 -I "$K" --external "$F")"
 expect "an empty origin is not external" "$F/DEV/origin-empty.md
 $F/DEV/origin-none.md

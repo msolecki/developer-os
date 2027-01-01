@@ -64,7 +64,7 @@ Approve which ones? (e.g. "promote 1 and 2", "promote 1 to TOOLS/", "merge 1 int
 Above 20 inbox notes (expired ones not counted), work in pages of 20. Do not read every note first: print the frontmatter of all of them in one command, and open a note only when its `summary` is not enough to recommend, or when its `origin:` or `refs:` line has its value on the lines below.
 
 ```bash
-V='/path/to/vault'; rg -N '^(type|status|summary|tags|project|origin|refs):' -g '*.md' "$V/_inbox"
+V='/path/to/vault'; rg -N '^\W?(type|status|summary|tags|project|origin|refs)\W?[ \t]*:' -g '*.md' "$V/_inbox"
 ```
 
 Number the notes once, in order of proposed folder, and show numbers 1–20 as the first page, grouped under their folder. Each note takes one line that ends with `recommend: promote | merge into <note> | reject`, written in lower case as here, and a one-clause reason in brackets; no line goes without its reason. Show only the current page: say how many notes remain, and do not list, summarize or recommend the notes of a later page. End with the question "Approve which ones?" and a range example. The `Expired` group follows the first page, numbered after the last inbox note.
