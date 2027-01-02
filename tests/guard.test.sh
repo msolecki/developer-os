@@ -19,7 +19,7 @@ gerr=$(mktemp)
 shapes=$(mktemp)
 sweep=
 # sweep: the F11 fixture in the checkout, which an interrupted run would otherwise leave behind with its links in /tmp
-trap 'rm -rf "$qc" "$gerr" "$shapes" ${sweep:+"$sweep"}; rm -f "/tmp/dos-sweep-link-$$" "/tmp/dos-sweep-link2-$$"' EXIT
+trap 'rm -rf "$qc" "$gerr" "$shapes" ${sweep:+"$sweep"}; rm -f "/tmp/developer-os-sweep-link-$$" "/tmp/developer-os-sweep-link2-$$"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 # The fixture repositories ignore the developer's global and system git config (a gpgsign, a hooksPath, a template).
@@ -3935,11 +3935,11 @@ case $checkout/ in
     echo "SKIP scratch-link cases: the checkout is under a temp directory" ;;
   *)
     sweep="$checkout/.sweep-scratch-$$"
-    mkdir -p "$sweep/src" && ln -s "$sweep" "/tmp/dos-sweep-link-$$" || { fail=1; echo "FAIL: could not build the scratch-link fixture"; }
-    check ask "$(fag developer-os:scout "echo x > /tmp/dos-sweep-link-$$/src/a.ts")" "read-only"
-    check ask "$(fag developer-os:scout "ln -s $sweep /tmp/dos-sweep-link2-$$ && echo x > /tmp/dos-sweep-link2-$$/src/a.ts")" "read-only"
-    check ask "$(fag developer-os:implementer "echo x > /tmp/dos-sweep-link-$$/src/middleware.ts")"
-    rm -f "/tmp/dos-sweep-link-$$" "/tmp/dos-sweep-link2-$$"; rm -rf "$sweep" ;;
+    mkdir -p "$sweep/src" && ln -s "$sweep" "/tmp/developer-os-sweep-link-$$" || { fail=1; echo "FAIL: could not build the scratch-link fixture"; }
+    check ask "$(fag developer-os:scout "echo x > /tmp/developer-os-sweep-link-$$/src/a.ts")" "read-only"
+    check ask "$(fag developer-os:scout "ln -s $sweep /tmp/developer-os-sweep-link2-$$ && echo x > /tmp/developer-os-sweep-link2-$$/src/a.ts")" "read-only"
+    check ask "$(fag developer-os:implementer "echo x > /tmp/developer-os-sweep-link-$$/src/middleware.ts")"
+    rm -f "/tmp/developer-os-sweep-link-$$" "/tmp/developer-os-sweep-link2-$$"; rm -rf "$sweep" ;;
 esac
 check pass "$(fag developer-os:scout 'echo x > /tmp/dos-sweep-plain.txt')"
 check pass "$(fag developer-os:scout 'git diff > /tmp/x.diff')"

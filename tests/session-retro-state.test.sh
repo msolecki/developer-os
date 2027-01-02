@@ -3,6 +3,8 @@
 T=$(mktemp -d) || exit 1
 trap 'rm -rf "$T"' EXIT
 . "$(dirname "$0")/lib.sh" || exit 1
+# The fixture repositories ignore the developer's git config: a global hooksPath hook may refuse their commits (T90).
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 T=$(cd "$T" && pwd -P)   # git prints resolved paths (/private/var on macOS)
 R=$(cd "$(dirname "$0")/.." && pwd)
 S=$R/plugin/skills/session-retro/state.py
